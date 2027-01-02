@@ -302,6 +302,34 @@ body:not(.fg-off) .fg-has>.hint{display:none}
 #updBar .upd-n{font-size:13px;font-weight:400;margin-top:4px;opacity:.95}
 #updBar .upd-b{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 </style>
+<style id="v37css">
+/* ---- v3.7: bigger text and update notice ---- */
+#zoomBtn{font-weight:800;min-width:48px;}
+@media print{ html{zoom:1 !important;} }
+#updBar .upd-t{font-size:15px;line-height:1.35}
+#updToast{position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483000;background:#1d6b3a;color:#fff;border-radius:10px;padding:12px 14px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+</style>
+<style id="v36css">
+/* ---- v3.6: wide year tables ---- */
+table.yr-t{display:block;max-width:100%;overflow-x:auto;}
+table.yr-t td,table.yr-t th{white-space:nowrap;}
+table.yr-t td:first-child,table.yr-t th:first-child{white-space:normal;min-width:140px;}
+@media print{ table.yr-t{display:table;overflow:visible;} table.yr-wide{font-size:8.5px !important;} table.yr-wide td,table.yr-wide th{padding:2px 3px !important;} }
+</style>
+<style id="v35css">
+/* ---- v3.5 ---- */
+.proj-item .meta .demo-tag{color:#fff;white-space:nowrap;display:inline-block;vertical-align:middle;}
+body:not(.fg-off) .sugg.fg-dup{display:none;}
+.sar-fb + .sar-fb{display:none;}
+@media (max-width:600px){
+  .topbar{position:relative;}
+  .proj-item{flex-wrap:wrap;align-items:flex-start;}
+  .proj-item .meta{flex:1 1 100%;}
+  .proj-item .btnrow,.proj-item .actions{flex:1 1 100%;}
+  body:has(.wiz-nav) #lsBar, body:has(.wiz-nav) #aiFab{bottom:84px !important;}
+  .wiz-nav{padding-bottom:12px;}
+}
+</style>
 <style id="v34css">
 /* ---- v3.4 ---- */
 .demo-tag{font-size:11px;font-weight:700;}
@@ -323,11 +351,13 @@ body:has(#reportBody) #aiFab, body:has(#reportBody) #lsBar{display:none !importa
 </style>
 </head>
 <body>
+<script>/* v3.7: text size chosen with the A+ button, kept on this device */
+(function(){ try{ var z=parseFloat(localStorage.getItem('saarthi_zoom'))||1; if(z>1) document.documentElement.style.zoom=z; }catch(e){} })();</script>
 <div class="app">
   <header class="topbar">
     <div class="brand">
       <b id="topbarTitle">MSME SAARTHI</b>
-      <span id="topbarSub">Your Business Growth Companion • v3.4</span>
+      <span id="topbarSub">Your Business Growth Companion • v3.7</span>
     </div>
     <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
       <button class="nav-btn" id="backBtn" onclick="navBack()" style="display:none;">← Back</button>
@@ -336,6 +366,7 @@ body:has(#reportBody) #aiFab, body:has(#reportBody) #lsBar{display:none !importa
       <button class="nav-btn" id="guideBtn" onclick="openGuideForScreen()">▶ Guide</button>
       <button class="nav-btn" id="booksBtn" onclick="renderBooksMenu()">Books</button>
       <button class="nav-btn" id="helpBtn" onclick="openHelpScreen()">Help</button>
+      <button class="nav-btn" id="zoomBtn" onclick="zoomCycle()" aria-label="Text size" title="Text size">A+</button>
       <button class="nav-btn" id="dashBtn" onclick="goDashboard()">📄 Projects</button>
       <button class="nav-btn" id="saveTopBtn" onclick="saveCurrentProject()" style="display:none;">Save</button>
     </div>
@@ -364,7 +395,7 @@ body:has(#reportBody) #aiFab, body:has(#reportBody) #lsBar{display:none !importa
    and National Resource Person, NIRD&PR.
    100% offline. No server, login or external API calls.
    ============================================================ */
-const APP_VERSION = '3.4';
+const APP_VERSION = '3.7';
 const STORAGE_KEY = "msme_prg_projects_v1";
 const SETTINGS_KEY = "msme_prg_settings_v1";
 const AI_SETTINGS_KEY = "msme_prg_ai_settings_v1";
@@ -375,6 +406,8 @@ const BYLINE = {
   hi:"विकासकर्ता: अनिल शर्मा, पूर्व महाप्रबंधक, सेंट्रल बैंक ऑफ इंडिया एवं नेशनल रिसोर्स पर्सन, NIRD&PR.<br>✉ anilrajhor@gmail.com"
 };
 function byline(){ return BYLINE[LANG]; }
+/* v3.5: dates as DD-MM-YYYY so 2 January never reads as 1 February */
+function dmy(d){ const x=(d instanceof Date)?d:new Date(d); if(isNaN(x)) return ''; const p=n=>String(n).padStart(2,'0'); return p(x.getDate())+'-'+p(x.getMonth()+1)+'-'+x.getFullYear(); }
 function toggleLang(){
   LANG = LANG==='en' ? 'hi' : 'en';
   document.getElementById('langBtn').textContent = LANG==='en' ? 'हिंदी' : 'English';
@@ -583,7 +616,7 @@ function loanSuggHtml(total){
   if(!(total>0)) return hi ? 'पहले कुल ऋण राशि भरें — मैं मीयादी ऋण व कार्यशील पूंजी का विभाजन सुझाऊँगा।' : 'Enter the total loan first — I will suggest a Term Loan / Working Capital split.';
   const sp = {Manufacturing:[65,35],Trading:[25,75],Services:[60,40]}[cat] || [60,40];
   const tl = Math.round(total*sp[0]/100/5000)*5000, wc = total-tl;
-  const band = total<=50000 ? (hi?'मुद्रा शिशु (₹50,000 तक)':'Mudra Shishu (up to ₹50,000)') : total<=500000 ? (hi?'मुद्रा किशोर (₹50,001–₹5 लाख)':'Mudra Kishor (₹50,001–₹5 lakh)') : total<=1000000 ? (hi?'मुद्रा तरुण (₹5–₹10 लाख)':'Mudra Tarun (₹5–₹10 lakh)') : (hi?'मुद्रा सीमा से ऊपर — सामान्य एमएसएमई ऋण':'above the Mudra limit — regular MSME loan');
+  const band = total<=50000 ? (hi?'मुद्रा शिशु (₹50,000 तक)':'Mudra Shishu (up to ₹50,000)') : total<=500000 ? (hi?'मुद्रा किशोर (₹50,001–₹5 लाख)':'Mudra Kishor (₹50,001–₹5 lakh)') : total<=1000000 ? (hi?'मुद्रा तरुण (₹5–₹10 लाख)':'Mudra Tarun (₹5–₹10 lakh)') : total<=2000000 ? (hi?'मुद्रा तरुण प्लस (₹10–₹20 लाख, पिछला तरुण ऋण चुका चुके उधारकर्ताओं हेतु)':'Mudra Tarun Plus (₹10–₹20 lakh, for borrowers who have repaid an earlier Tarun loan)') : (hi?'मुद्रा सीमा से ऊपर — सामान्य एमएसएमई ऋण':'above the Mudra limit — regular MSME loan');
   return (hi
     ? `${catName?catName+' इकाई में ':''}सामान्यतः लगभग ${sp[0]}% मीयादी ऋण व ${sp[1]}% कार्यशील पूंजी रखी जाती है → <b>मीयादी ऋण ${inr(tl)}</b>, <b>कार्यशील पूंजी ${inr(wc)}</b>। यह राशि ${band} श्रेणी में आती है। `
     : `For ${catName?'a '+catName+' unit':'a unit like this'} a common split is about ${sp[0]}% term loan / ${sp[1]}% working capital → <b>Term Loan ${inr(tl)}</b>, <b>Working Capital ${inr(wc)}</b>. This amount falls in the ${band} band. `)
@@ -882,10 +915,19 @@ function calculate(p){
   const a = getAssumptions(p);
   const s = p.settings;
   const sales = getSalesSeries(p);
+  /* v3.6: the projections run for the whole loan period (at least 3 years, at most 10), so DSCR
+     covers every year of repayment. From Year 4 sales grow at the rate set on the Assumptions
+     screen; if none is set, at the Year 2 to Year 3 growth, capped at 5% and never below 0%. */
+  const NY = Math.min(Math.max(Math.ceil(num(p.loanTerms && p.loanTerms.tenureYears) || 0), 3), 10);
+  const gSet = (p.salesGrowthAfterPct!==undefined && p.salesGrowthAfterPct!==null && p.salesGrowthAfterPct!=='');
+  const gAfter = gSet ? Math.min(Math.max(num(p.salesGrowthAfterPct),0),50)/100
+                      : (sales[1]>0 ? Math.min(Math.max(sales[2]/sales[1]-1,0),0.05) : 0);
+  for(let i=3;i<NY;i++) sales.push(sales[i-1]*(1+gAfter));
+  const YI = sales.map((_,i)=>i);
 
   const fc = p.fixedCosts || {};
   const fcInc = 1 + (num(fc.increasePct)||0)/100;
-  const pnl = [0,1,2].map(i=>{
+  const pnl = YI.map(i=>{
     const S = sales[i];
     const cos = S*a.costOfSales/100;
     const gp = S-cos;
@@ -1098,7 +1140,7 @@ function calculate(p){
     const principal = rows.reduce((t,r)=>t+r.principal,0);
     return {openBal,closeBal,interest,principal};
   }
-  const tlYearly = [1,2,3].map(yearBucket);
+  const tlYearly = YI.map(i=>yearBucket(i+1));
   const emi = computeEMI(termLoan, p.loanTerms.interestRatePct, repayMonths);
 
   /* Working Capital borrowing modeled in the Balance Sheet/Cash Flow/interest calculation is
@@ -1111,7 +1153,7 @@ function calculate(p){
 
   let wdv = grossBlock;
   const deprYearly = [];
-  for(let i=0;i<3;i++){ const d = wdv*a.deprRate/100; deprYearly.push(d); wdv = wdv-d; }
+  for(let i=0;i<NY;i++){ const d = wdv*a.deprRate/100; deprYearly.push(d); wdv = wdv-d; }
 
   const pnlFull = pnl.map((row,i)=>{
     const depr = deprYearly[i];
@@ -1127,7 +1169,7 @@ function calculate(p){
   const reYearly = pnlFull.map((r,i)=>{ cumRE += (r.pat - drawingsYearly[i]); return cumRE; });
 
   const nfaYearly = [];
-  for(let i=0;i<3;i++){
+  for(let i=0;i<NY;i++){
     const close = (i===0?grossBlock:nfaYearly[i-1].close) - deprYearly[i];
     nfaYearly.push({open:(i===0?grossBlock:nfaYearly[i-1].close), close});
   }
@@ -1135,7 +1177,7 @@ function calculate(p){
   let cash = num(p.openingCash);
   const cashFlow = [];
   let cumulativeFunding = 0;
-  for(let i=0;i<3;i++){
+  for(let i=0;i<NY;i++){
     const opChgInv = i===0 ? opCycle[0].inventory : (opCycle[i].inventory-opCycle[i-1].inventory);
     const opChgRec = i===0 ? opCycle[0].receivables : (opCycle[i].receivables-opCycle[i-1].receivables);
     const opChgOCA = i===0 ? opCycle[0].otherCA : (opCycle[i].otherCA-opCycle[i-1].otherCA);
@@ -1166,7 +1208,7 @@ function calculate(p){
     cash = closing;
   }
 
-  const balanceSheet = [0,1,2].map(i=>{
+  const balanceSheet = YI.map(i=>{
     /* Net Fixed Assets = Land + Preliminary Expenses (both carried at cost, never depreciated)
        + the depreciable block net of accumulated depreciation. */
     const assets = { nfa: nfaYearly[i].close + fa.land + fa.preliminary, inventory: opCycle[i].inventory, receivables: opCycle[i].receivables,
@@ -1190,7 +1232,7 @@ function calculate(p){
   const avgDscr = validDscr.length? validDscr.reduce((a,b)=>a+b,0)/validDscr.length : null;
   const minDscr = validDscr.length? Math.min(...validDscr) : null;
 
-  const ratios = [0,1,2].map(i=>{
+  const ratios = YI.map(i=>{
     const bs = balanceSheet[i], r = pnlFull[i];
     const ca = bs.assets.inventory+bs.assets.receivables+bs.assets.cash+bs.assets.otherCA;
     const cl = bs.liabilities.wcBorrowing+bs.liabilities.creditors+bs.liabilities.otherCL+bs.liabilities.additionalFunding;
@@ -1279,7 +1321,8 @@ function calculate(p){
     drawingsYearly, reYearly, cashFlow, balanceSheet, dscrYearly, avgDscr, minDscr,
     ratios, breakeven, checklist, termLoan, tenureMonths, moraMonths, emi, repayMonths,
     freq, periodMonths, wcDivPct, wcMethodsDiverge, wcFinance, loanCheck, actualsCheck,
-    assetItems, itemsTotal, fixedCosts: fc
+    assetItems, itemsTotal, fixedCosts: fc,
+    nYears: NY, salesGrowthAfterPct: gAfter*100, salesGrowthAuto: !gSet, tenureBeyondTable: num(p.loanTerms&&p.loanTerms.tenureYears)>NY
   };
 }
 
@@ -1291,7 +1334,8 @@ function projectUnsaved(){
   if(!current||!current.borrower) return false;
   if(!(current.borrower.name||current.borrower.business)) return false;
   const saved = loadAllProjects().find(x=>x.id===current.id);
-  return !saved || JSON.stringify(saved)!==JSON.stringify(current);
+  const norm=o=>JSON.stringify(o,(k,v)=>(v===''||v===null)?undefined:v);   /* v3.5: blank fields filled in by the form are not a change */
+  return !saved || norm(saved)!==norm(current);
 }
 function saveQuiet(){ const list=loadAllProjects(); const i=list.findIndex(x=>x.id===current.id); if(i>=0) list[i]=current; else list.push(current); persistAllProjects(list); }
 /* Ask before leaving a project with unsaved entries */
@@ -1355,7 +1399,7 @@ function renderDashboard(){
       html += `<div class="proj-item" data-demo="${pr.isDemo?1:0}">
         <div class="meta">
           <b>${escapeHtml(pr.borrower.business||pr.borrower.name||"Untitled Project")} ${pr.isDemo?'<span class="demo-tag">DEMO DATA</span>':''}</b>
-          <span>${escapeHtml(pr.activityName||'')} • ${inr(pr.loan.total)} • ${new Date(pr.createdAt).toLocaleDateString('en-IN')}</span>
+          <span>${escapeHtml(pr.activityName||'')} • ${inr(pr.loan.total)} • ${dmy(pr.createdAt)}</span>
         </div>
         <div class="proj-actions">
           <button class="btn secondary" onclick="openProject('${pr.id}')">${tt('open')}</button>
@@ -1752,9 +1796,9 @@ const VG_SCENES = [
   n:[["In step three, enter the total loan you need and choose the purpose.","Then split it into a term loan for machinery and set-up, and working capital for stock and raw material.","The green suggestion box under the amount proposes a common split; tap Use this split to fill it, then adjust to your real needs.","Term loan plus working capital should equal the total. If you are unsure, leave the split blank and the app will estimate it."],
      ["तीसरे चरण में आवश्यक कुल ऋण भरें और उद्देश्य चुनें।","फिर इसे मशीनरी व स्थापना हेतु मीयादी ऋण और स्टॉक व कच्चे माल हेतु कार्यशील पूंजी में बाँटें।","राशि के नीचे हरे रंग का सुझाव बॉक्स सामान्य विभाजन बताता है; यह विभाजन भरें दबाकर भरें, फिर अपनी वास्तविक ज़रूरत के अनुसार बदलें।","मीयादी ऋण और कार्यशील पूंजी का योग कुल ऋण के बराबर होना चाहिए। अनिश्चित हों तो विभाजन खाली छोड़ दें, ऐप अनुमान लगा लेगा।"],
      ["ਤੀਜੇ ਪੜਾਅ ਵਿੱਚ ਲੋੜੀਂਦਾ ਕੁੱਲ ਕਰਜ਼ਾ ਭਰੋ ਅਤੇ ਮਕਸਦ ਚੁਣੋ।","ਫਿਰ ਇਸ ਨੂੰ ਮਸ਼ੀਨਰੀ ਤੇ ਸ਼ੁਰੂਆਤ ਲਈ ਮਿਆਦੀ ਕਰਜ਼ੇ ਅਤੇ ਸਟਾਕ ਤੇ ਕੱਚੇ ਮਾਲ ਲਈ ਕਾਰਜਸ਼ੀਲ ਪੂੰਜੀ ਵਿੱਚ ਵੰਡੋ।","ਰਕਮ ਹੇਠਾਂ ਹਰੇ ਰੰਗ ਦਾ ਸੁਝਾਅ ਡੱਬਾ ਆਮ ਵੰਡ ਦੱਸਦਾ ਹੈ; ਇਹ ਵੰਡ ਭਰੋ ਦਬਾ ਕੇ ਭਰੋ, ਫਿਰ ਆਪਣੀ ਅਸਲ ਲੋੜ ਮੁਤਾਬਕ ਬਦਲੋ।","ਮਿਆਦੀ ਕਰਜ਼ਾ ਅਤੇ ਕਾਰਜਸ਼ੀਲ ਪੂੰਜੀ ਦਾ ਜੋੜ ਕੁੱਲ ਕਰਜ਼ੇ ਦੇ ਬਰਾਬਰ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ। ਪੱਕਾ ਨਾ ਹੋਵੇ ਤਾਂ ਵੰਡ ਖ਼ਾਲੀ ਛੱਡੋ, ਐਪ ਅੰਦਾਜ਼ਾ ਲਾ ਲਵੇਗੀ।"]],
-  f:[["Manufacturing: about 65% term loan / 35% working capital","Trading: about 25% term loan / 75% working capital","Services: about 60% term loan / 40% working capital","Mudra bands: Shishu up to ₹50,000; Kishor ₹50,001–₹5 lakh; Tarun ₹5–₹10 lakh","Purpose: pick “Composite Loan” if you need both machinery and working capital"],
-     ["निर्माण: लगभग 65% मीयादी ऋण / 35% कार्यशील पूंजी","व्यापार: लगभग 25% मीयादी ऋण / 75% कार्यशील पूंजी","सेवा: लगभग 60% मीयादी ऋण / 40% कार्यशील पूंजी","मुद्रा श्रेणियाँ: शिशु ₹50,000 तक; किशोर ₹50,001–₹5 लाख; तरुण ₹5–₹10 लाख","उद्देश्य: मशीनरी व कार्यशील पूंजी दोनों चाहिए तो “Composite Loan” चुनें"],
-     ["ਨਿਰਮਾਣ: ਲਗਭਗ 65% ਮਿਆਦੀ ਕਰਜ਼ਾ / 35% ਕਾਰਜਸ਼ੀਲ ਪੂੰਜੀ","ਵਪਾਰ: ਲਗਭਗ 25% ਮਿਆਦੀ ਕਰਜ਼ਾ / 75% ਕਾਰਜਸ਼ੀਲ ਪੂੰਜੀ","ਸੇਵਾ: ਲਗਭਗ 60% ਮਿਆਦੀ ਕਰਜ਼ਾ / 40% ਕਾਰਜਸ਼ੀਲ ਪੂੰਜੀ","ਮੁਦਰਾ ਸ਼੍ਰੇਣੀਆਂ: ਸ਼ਿਸ਼ੂ ₹50,000 ਤੱਕ; ਕਿਸ਼ੋਰ ₹50,001–₹5 ਲੱਖ; ਤਰੁਣ ₹5–₹10 ਲੱਖ","ਮਕਸਦ: ਮਸ਼ੀਨਰੀ ਤੇ ਕਾਰਜਸ਼ੀਲ ਪੂੰਜੀ ਦੋਵੇਂ ਚਾਹੀਦੀਆਂ ਹੋਣ ਤਾਂ “Composite Loan” ਚੁਣੋ"]] },
+  f:[["Manufacturing: about 65% term loan / 35% working capital","Trading: about 25% term loan / 75% working capital","Services: about 60% term loan / 40% working capital","Mudra bands: Shishu up to ₹50,000; Kishor ₹50,001–₹5 lakh; Tarun ₹5–₹10 lakh; Tarun Plus ₹10–₹20 lakh","Purpose: pick “Composite Loan” if you need both machinery and working capital"],
+     ["निर्माण: लगभग 65% मीयादी ऋण / 35% कार्यशील पूंजी","व्यापार: लगभग 25% मीयादी ऋण / 75% कार्यशील पूंजी","सेवा: लगभग 60% मीयादी ऋण / 40% कार्यशील पूंजी","मुद्रा श्रेणियाँ: शिशु ₹50,000 तक; किशोर ₹50,001–₹5 लाख; तरुण ₹5–₹10 लाख; तरुण प्लस ₹10–₹20 लाख","उद्देश्य: मशीनरी व कार्यशील पूंजी दोनों चाहिए तो “Composite Loan” चुनें"],
+     ["ਨਿਰਮਾਣ: ਲਗਭਗ 65% ਮਿਆਦੀ ਕਰਜ਼ਾ / 35% ਕਾਰਜਸ਼ੀਲ ਪੂੰਜੀ","ਵਪਾਰ: ਲਗਭਗ 25% ਮਿਆਦੀ ਕਰਜ਼ਾ / 75% ਕਾਰਜਸ਼ੀਲ ਪੂੰਜੀ","ਸੇਵਾ: ਲਗਭਗ 60% ਮਿਆਦੀ ਕਰਜ਼ਾ / 40% ਕਾਰਜਸ਼ੀਲ ਪੂੰਜੀ","ਮੁਦਰਾ ਸ਼੍ਰੇਣੀਆਂ: ਸ਼ਿਸ਼ੂ ₹50,000 ਤੱਕ; ਕਿਸ਼ੋਰ ₹50,001–₹5 ਲੱਖ; ਤਰੁਣ ₹5–₹10 ਲੱਖ; ਤਰੁਣ ਪਲੱਸ ₹10–₹20 ਲੱਖ","ਮਕਸਦ: ਮਸ਼ੀਨਰੀ ਤੇ ਕਾਰਜਸ਼ੀਲ ਪੂੰਜੀ ਦੋਵੇਂ ਚਾਹੀਦੀਆਂ ਹੋਣ ਤਾਂ “Composite Loan” ਚੁਣੋ"]] },
 
 { t:["Step 4 – Sales projection","चरण 4 – बिक्री अनुमान","ਪੜਾਅ 4 – ਵਿਕਰੀ ਦਾ ਅੰਦਾਜ਼ਾ"],
   scr:["Step 4 of 5","चरण 4 / 5","ਪੜਾਅ 4 / 5"],
@@ -1879,8 +1923,8 @@ const VG_SCENES = [
   rows:[{l:["All checks passed","सभी जाँच उत्तीर्ण","ਸਾਰੀਆਂ ਜਾਂਚਾਂ ਪਾਸ"],v:["✔ Balance sheet ₹0 difference","✔ तुलन पत्र ₹0 अंतर","✔ ਬੈਲੇਂਸ ਸ਼ੀਟ ₹0 ਫ਼ਰਕ"],c:"auto"},
         {l:["Reference code","संदर्भ कोड","ਹਵਾਲਾ ਕੋਡ"],v:["ZDC-8E833649-261129","ZDC-8E833649-261129","ZDC-8E833649-261129"],c:"auto"},
         {l:["If any figure changes","किसी आँकड़े के बदलने पर","ਜੇ ਕੋਈ ਅੰਕੜਾ ਬਦਲੇ"],v:["Code changes","कोड बदल जाता है","ਕੋਡ ਬਦਲ ਜਾਂਦਾ ਹੈ"],c:"def"}],
-  n:[["When every reconciliation check passes, the cover page carries a Zero-Difference Certificate.","It lists what was verified, such as loan structure, project cost equal to finance, and a balance sheet with zero difference in all three years.","The reference code is made from your figures, so it changes if any figure is edited. It certifies arithmetic only, not loan approval."],
-     ["जब हर मिलान जाँच उत्तीर्ण हो जाती है, आवरण पृष्ठ पर शून्य-अंतर प्रमाणपत्र लगता है।","इसमें बताया जाता है कि क्या जाँचा गया, जैसे ऋण संरचना, परियोजना लागत बराबर वित्त, और तीनों वर्षों में शून्य अंतर वाला तुलन पत्र।","संदर्भ कोड आपके आँकड़ों से बनता है, इसलिए कोई आँकड़ा बदलते ही कोड बदल जाता है। यह केवल अंकगणित का प्रमाण है, ऋण स्वीकृति का नहीं।"],
+  n:[["When every reconciliation check passes, the cover page carries a Zero-Difference Certificate.","It lists what was verified, such as loan structure, project cost equal to finance, and a balance sheet with zero difference in every projected year.","The reference code is made from your figures, so it changes if any figure is edited. It certifies arithmetic only, not loan approval."],
+     ["जब हर मिलान जाँच उत्तीर्ण हो जाती है, आवरण पृष्ठ पर शून्य-अंतर प्रमाणपत्र लगता है।","इसमें बताया जाता है कि क्या जाँचा गया, जैसे ऋण संरचना, परियोजना लागत बराबर वित्त, और हर अनुमानित वर्ष में शून्य अंतर वाला तुलन पत्र।","संदर्भ कोड आपके आँकड़ों से बनता है, इसलिए कोई आँकड़ा बदलते ही कोड बदल जाता है। यह केवल अंकगणित का प्रमाण है, ऋण स्वीकृति का नहीं।"],
      ["ਜਦੋਂ ਹਰ ਮਿਲਾਨ ਜਾਂਚ ਪਾਸ ਹੋ ਜਾਂਦੀ ਹੈ, ਕਵਰ ਪੰਨੇ ’ਤੇ ਜ਼ੀਰੋ-ਫ਼ਰਕ ਪ੍ਰਮਾਣ ਪੱਤਰ ਲੱਗਦਾ ਹੈ।","ਇਸ ਵਿੱਚ ਦੱਸਿਆ ਜਾਂਦਾ ਹੈ ਕਿ ਕੀ ਜਾਂਚਿਆ ਗਿਆ, ਜਿਵੇਂ ਕਰਜ਼ਾ ਬਣਤਰ, ਪ੍ਰੋਜੈਕਟ ਲਾਗਤ ਬਰਾਬਰ ਵਿੱਤ, ਅਤੇ ਤਿੰਨਾਂ ਸਾਲਾਂ ਵਿੱਚ ਜ਼ੀਰੋ ਫ਼ਰਕ ਵਾਲੀ ਬੈਲੇਂਸ ਸ਼ੀਟ।","ਹਵਾਲਾ ਕੋਡ ਤੁਹਾਡੇ ਅੰਕੜਿਆਂ ਤੋਂ ਬਣਦਾ ਹੈ, ਇਸ ਲਈ ਕੋਈ ਅੰਕੜਾ ਬਦਲਦਿਆਂ ਹੀ ਕੋਡ ਬਦਲ ਜਾਂਦਾ ਹੈ। ਇਹ ਸਿਰਫ਼ ਗਣਿਤ ਦਾ ਪ੍ਰਮਾਣ ਹੈ, ਕਰਜ਼ਾ ਮਨਜ਼ੂਰੀ ਦਾ ਨਹੀਂ।"]],
   f:[["Print the cover page with the report","Edit a figure and the code changes"],
      ["रिपोर्ट के साथ आवरण पृष्ठ छापें","कोई आँकड़ा बदलें तो कोड बदलता है"],
@@ -2856,7 +2900,8 @@ function viabilityCheck(c){
   const tryTenure=(yrs)=>{ const q=JSON.parse(JSON.stringify(current)); q.loanTerms.tenureYears=yrs; try{ return calculate(q); }catch(e){ return null; } };
   const dmin=c.minDscr, davg=c.avgDscr;
   if(Number.isFinite(dmin)){
-    if(dmin>=1.25) add('ok','DSCR is healthy: lowest year '+P(dmin)+', average '+P(davg)+' (banks look for 1.25 or more).','डीएससीआर ठीक है: सबसे कम वर्ष '+P(dmin)+', औसत '+P(davg)+' (बैंक 1.25 या अधिक चाहते हैं)।');
+    if(dmin>=1.25 && !(Number.isFinite(davg) && davg<1.5)) add('ok','DSCR is healthy: lowest year '+P(dmin)+', average '+P(davg)+' (banks look for 1.25 or more in every year and an average of 1.50).','डीएससीआर ठीक है: सबसे कम वर्ष '+P(dmin)+', औसत '+P(davg)+' (बैंक हर वर्ष 1.25 या अधिक और औसत 1.50 चाहते हैं)।');
+    else if(dmin>=1.25) add('warn','DSCR: every year is 1.25 or more (lowest '+P(dmin)+'), but the average '+P(davg)+' is below the 1.50 many banks look for. A longer tenure or a smaller term loan raises it.','डीएससीआर: हर वर्ष 1.25 या अधिक है (सबसे कम '+P(dmin)+'), पर औसत '+P(davg)+' उस 1.50 से कम है जो कई बैंक चाहते हैं। लंबी अवधि या छोटा मीयादी ऋण इसे बढ़ाता है।');
     else{
       const fixes=[]; const t0=current.loanTerms.tenureYears;
       for(let y=t0+1;y<=Math.max(7,t0+1)&&y<=10;y++){ const r=tryTenure(y); if(r&&r.minDscr>=1.25){ fixes.push({en:'Extend tenure to '+y+' years (DSCR becomes '+P(r.minDscr)+')',hi:'अवधि '+y+' वर्ष करें (डीएससीआर '+P(r.minDscr)+')',fn:()=>{ current.loanTerms.tenureYears=y; }}); break; } }
@@ -2981,14 +3026,14 @@ function certInfo(c){
     const chk=c.checklist.filter(x=>!x.info); if(!chk.every(x=>x.pass)) return null;
     const key=JSON.stringify([current.borrower.name,current.borrower.business,current.loan,Math.round(c.totalProjectCost),c.pnl.map(r=>Math.round(r.sales)+'/'+Math.round(r.pat)),c.balanceSheet.map(b=>Math.round(b.diff)),Math.round(c.minDscr*100)]);
     const d=new Date(), ds=d.getFullYear().toString().slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
-    return {n:chk.length, code:'ZDC-'+fnv(key,2166136261)+'-'+ds, date:d.toLocaleDateString(LANG==='hi'?'hi-IN':'en-IN')};
+    return {n:chk.length, code:'ZDC-'+fnv(key,2166136261)+'-'+ds, date:dmy(d)};
   }catch(e){ return null; }
 }
 function certHtml(c){
   const z=certInfo(c); if(!z) return '';
   const hi=LANG==='hi';
   return `<div class="zdc"><div class="zdc-h">✔ ${hi?'शून्य-अंतर प्रमाणपत्र':'ZERO-DIFFERENCE CERTIFICATE'}</div>
-  <div class="zdc-b">${hi?`इस रिपोर्ट के सभी <b>${z.n}</b> मिलान व गणना जाँच उत्तीर्ण हैं: ऋण संरचना (कुल = मीयादी + कार्यशील पूँजी), परियोजना लागत = वित्त के साधन, तुलन पत्र तीनों वर्षों में <b>₹0 अंतर</b>, नकदी प्रवाह, चुकौती अनुसूची शून्य पर समाप्त।`:`All <b>${z.n}</b> reconciliation and calculation checks in this report passed: loan structure (Total = Term + Working Capital), Project Cost = Means of Finance, Balance Sheet <b>₹0 difference</b> in all three years, Cash Flow, and the repayment schedule closing to nil.`}</div>
+  <div class="zdc-b">${hi?`इस रिपोर्ट के सभी <b>${z.n}</b> मिलान व गणना जाँच उत्तीर्ण हैं: ऋण संरचना (कुल = मीयादी + कार्यशील पूँजी), परियोजना लागत = वित्त के साधन, तुलन पत्र हर अनुमानित वर्ष में <b>₹0 अंतर</b>, नकदी प्रवाह, चुकौती अनुसूची शून्य पर समाप्त।`:`All <b>${z.n}</b> reconciliation and calculation checks in this report passed: loan structure (Total = Term + Working Capital), Project Cost = Means of Finance, Balance Sheet <b>₹0 difference</b> in every projected year, Cash Flow, and the repayment schedule closing to nil.`}</div>
   <div class="zdc-f"><span>${hi?'संदर्भ':'Ref'}: <b>${z.code}</b></span><span>${z.date}</span></div>
   <div class="zdc-s">${hi?'किसी भी आँकड़े के बदलने पर संदर्भ कोड बदल जाता है। यह अंकगणितीय संगति का प्रमाण है, ऋण स्वीकृति या पात्रता का नहीं।':'The reference code changes if any figure changes. This certifies arithmetic consistency only — not credit approval or eligibility.'}</div></div>`;
 }
@@ -3255,7 +3300,14 @@ function fixedCostsHtml(){
     ${fld('fc_rent','rentMonthly','Rent (₹ a month)','किराया (₹ प्रति माह)')}
     ${fld('fc_draw','ownerDrawMonthly','Owner\'s household drawings (₹ a month)','मालिक का घर-खर्च निकासी (₹ प्रति माह)')}
     ${fld('fc_inc','increasePct','Yearly increase in these (%)','इनमें वार्षिक वृद्धि (%)')}
-  </div>`;
+  </div>
+  <h3>${hi?'वर्ष 3 के बाद बिक्री वृद्धि (वैकल्पिक)':'Sales growth after Year 3 (optional)'}</h3>
+  <p class="muted small">${hi?'अनुमान पूरी ऋण अवधि (अधिकतम 10 वर्ष) तक चलते हैं। वर्ष 4 से बिक्री इस दर से बढ़ेगी। खाली छोड़ें तो वर्ष 2 से 3 की वृद्धि ली जाती है, अधिकतम 5%।':'The projections run for the whole loan period (up to 10 years). From Year 4, sales grow at this rate. Leave blank to use the Year 2 to Year 3 growth, capped at 5%.'}</p>
+  <div class="grid fill-zone"><div><label for="sg_after">${hi?'वर्ष 4 से वार्षिक बिक्री वृद्धि (%)':'Yearly sales growth from Year 4 (%)'}</label><input type="number" min="0" max="50" step="any" inputmode="decimal" id="sg_after" value="${(current.salesGrowthAfterPct===undefined||current.salesGrowthAfterPct===null||current.salesGrowthAfterPct==='')?'':current.salesGrowthAfterPct}" placeholder="${hi?'स्वतः':'auto'}" onchange="salesGrowthAfterChanged()"></div></div>`;
+}
+function salesGrowthAfterChanged(){
+  const v=val('sg_after'); current.salesGrowthAfterPct = (v===''||v===null||v===undefined) ? '' : Math.min(Math.max(+v||0,0),50);
+  renderAssumptions();
 }
 function fixedCostsChanged(){
   const g=id=>Math.max(+val(id)||0,0);
@@ -3440,6 +3492,16 @@ function assetItemsHtml(c){
 function assetItemAdd(){ if(!current.assetItems) current.assetItems=[]; current.assetItems.push({cat:'machinery',desc:'',amt:0}); renderProjectCost(); }
 function assetItemDel(i){ (current.assetItems||[]).splice(i,1); renderProjectCost(); }
 function assetItemChanged(i){ const x=(current.assetItems||[])[i]; if(!x) return; x.cat=val('ai_cat_'+i); x.desc=val('ai_desc_'+i); x.amt=Math.max(+val('ai_amt_'+i)||0,0); renderProjectCost(); }
+/* v3.5: the real equal-principal plan in words, for the bank letter and report text (the EMI is only an illustration) */
+function repayPlanText(c, hi){
+  if(!(c.termLoan>0)) return '';
+  const rows=c.schedule.filter(r=>r.principal>0); if(!rows.length) return '';
+  const q=c.freq==='Quarterly', n=rows.length, p=rows[0].principal, f=rows[0].principal+rows[0].interest;
+  const m=+(current.loanTerms&&current.loanTerms.moratoriumMonths)||0, y=current.loanTerms&&current.loanTerms.tenureYears;
+  return hi
+    ? `मीयादी ऋण ${y} वर्ष में ${n} ${q?'तिमाही':'मासिक'} किस्तों में चुकाया जाएगा, हर किस्त में मूलधन ${inr(p)} और उस अवधि का ब्याज${m>0?`, ${m} माह के अधिस्थगन के बाद (अधिस्थगन में केवल ब्याज देय)`:''}। पहली किस्त लगभग ${inr(f)} होगी।`
+    : `The term loan is to be repaid over ${y} years in ${n} ${q?'quarterly':'monthly'} instalments of ${inr(p)} principal plus interest for the period${m>0?`, after a moratorium of ${m} months (interest only during the moratorium)`:''}. The first instalment will be about ${inr(f)}.`;
+}
 function instalmentHtml(c){
   const hi=LANG==='hi'; if(!(c.termLoan>0)) return '';
   const first=c.schedule.find(r=>r.principal>0); if(!first) return '';
@@ -6205,7 +6267,7 @@ function drawReport(){
 function switchReportTab(id){ reportTab=id; drawReport(); }
 function buildFullReportHtml(){
   const c = window._reportCalc;
-  let all = `<div class="dev-credit cover">${byline()}</div>`;
+  let all = '';
   printableSections().forEach(row=>{
     const id = row[0];
     let fn = {application:()=>rApplication(c),cover:rCover,summary:()=>rSummary(c),borrower:rBorrower,activity:rActivity,actuals:()=>rActuals(c),histfs:rHistFs,purpose:()=>rPurpose(c),
@@ -6213,11 +6275,12 @@ function buildFullReportHtml(){
       bs:()=>rBS(c),cf:()=>rCF(c),wc:()=>rWC(c),mpbf:()=>rMPBF(c),repayment:()=>rRepayment(c),ratios:()=>rRatios(c),
       breakeven:()=>rBreakeven(c),scenario:()=>rScenario(c),interpretation:()=>rInterpretation(c),methodology:rMethodology,checklist:()=>rChecklist(c),
       conclusion:()=>rConclusion(c),stress:()=>rStress(c),bench:()=>rBench(c),schemes:()=>rSchemes(c)}[id];
-    all += `<div class="section-anchor" data-sec="${id}">${fn()}</div><hr class="sec-hr" style="border:none;border-top:1px solid var(--line);margin:22px 0;">`;
+    let h = fn(); if(id==='conclusion') h = h.replace(/<div class="footer-byline">[\s\S]*?<\/div>\s*$/,'');
+    all += `<div class="section-anchor" data-sec="${id}">${h}</div><hr class="sec-hr" style="border:none;border-top:1px solid var(--line);margin:22px 0;">`;
     if(id==='cover') all += reportTocHtml();
   });
   all += reportDeclarationHtml();
-  all += `<div class="footer-byline">${byline()}<br>MSME SAARTHI · Project Report v${APP_VERSION} — Generated Offline</div>`;
+  all += `<div class="footer-byline">${byline()}<br>MSME SAARTHI · Project Report v${APP_VERSION} — ${LANG==='hi'?dmy(new Date())+' को ऑफलाइन तैयार':'Generated Offline on '+dmy(new Date())}</div>`;
   return all;
 }
 function reportTocHtml(){
@@ -6302,7 +6365,7 @@ function applicationFieldChanged(){
 function rApplication(c){
   const app = current.application || {bankName:"",place:"",date:new Date().toISOString().slice(0,10)};
   const b = current.borrower;
-  const dateDisp = app.date ? new Date(app.date).toLocaleDateString(LANG==='hi'?'hi-IN':'en-IN') : '';
+  const dateDisp = app.date ? dmy(app.date) : '';
   const editForm = `${colorLegend()}<div class="no-print grid fill-zone" style="margin-bottom:14px;">
     <div><label>${LANG==='hi'?'बैंक का नाम':'Bank Name'}</label><input type="text" id="appBankName" value="${escapeHtml(app.bankName)}" onchange="applicationFieldChanged()" placeholder="${LANG==='hi'?'उदा. सेंट्रल बैंक ऑफ इंडिया':'e.g. Central Bank of India'}">${hint('appBankName')}</div>
     <div><label>${LANG==='hi'?'शाखा / स्थान':'Branch / Place'}</label><input type="text" id="appPlace" value="${escapeHtml(app.place)}" onchange="applicationFieldChanged()" placeholder="${LANG==='hi'?'उदा. शाखा व स्थान':'e.g. Branch & Place'}">${hint('appPlace')}</div>
@@ -6314,10 +6377,10 @@ function rApplication(c){
     <p>Date: ${dateDisp||'[Date]'}</p>
     <p><b>Subject: Application for credit facilities of ${inr(current.loan.total)} (Term Loan of ${inr(termLoan)} and Working Capital Finance of ${inr(wcAmt)}) for ${escapeHtml(current.loan.purpose)}</b></p>
     <p>Sir / Madam,</p>
-    <p>I, <b>${escapeHtml(b.name)}</b>, proprietor of <b>${escapeHtml(b.business)}</b>, residing at ${escapeHtml(b.address)||'[Address]'}, Mobile: ${escapeHtml(b.mobile)||'[Mobile]'},
+    <p>I, <b>${escapeHtml(b.name)}</b>, ${({'Partnership':'partner of','SHG/JLG':'on behalf of','Private Limited':'director of','LLP':'designated partner of','Other':'authorised signatory of'})[b.constitution]||'proprietor of'} <b>${escapeHtml(b.business)}</b>, residing at ${escapeHtml(b.address)||'[Address]'}, Mobile: ${escapeHtml(b.mobile)||'[Mobile]'},
     request consideration of credit facilities aggregating <b>${inr(current.loan.total)}</b>, comprising a Term Loan of <b>${inr(termLoan)}</b> for fixed assets and Working Capital Finance of <b>${inr(wcAmt)}</b> for day-to-day operations, for <b>${escapeHtml(current.loan.purpose)}</b> under my business activity of <b>${escapeHtml(current.activityName)}</b>, subject to the bank's appraisal, verification and terms.</p>
     <p>I propose to contribute ${inr(c.meansOfFinance.promoterContribution)} from my own sources towards the total project cost of ${inr(c.totalProjectCost)}.
-    Based on the projected turnover and profitability enclosed in the Project Report, an Indicative Equivalent EMI for the term loan works out to approximately <b>${inr(c.emi)} per month</b> (shown for illustration only — the detailed repayment schedule uses the selected Monthly/Quarterly equal-principal repayment structure), over a repayment period of ${current.loanTerms.tenureYears} years, subject to a moratorium of ${current.loanTerms.moratoriumMonths} months.</p>
+    ${repayPlanText(c,false)}${c.avgDscr!==null?` The enclosed projections show an average DSCR of ${c.avgDscr.toFixed(2)}.`:''}</p>
     <p>I enclose herewith the detailed Project Report containing the projected financials, working capital assessment and other particulars for your kind perusal.
     ${b.udyam?('Udyam Registration: '+escapeHtml(b.udyam)+'.'):''} ${b.gstin?('GSTIN: '+escapeHtml(b.gstin)+'.'):''}</p>
     <p>Thanking you,</p>
@@ -6328,10 +6391,10 @@ function rApplication(c){
     <p>दिनांक: ${dateDisp||'[दिनांक]'}</p>
     <p><b>विषय: ${escapeHtml(current.loan.purpose)} हेतु कुल ${inr(current.loan.total)} की ऋण सुविधा (मीयादी ऋण ${inr(termLoan)} एवं कार्यशील पूंजी वित्त ${inr(wcAmt)}) हेतु आवेदन</b></p>
     <p>महोदय / महोदया,</p>
-    <p>मैं, <b>${escapeHtml(b.name)}</b>, प्रोप्राइटर <b>${escapeHtml(b.business)}</b>, निवासी ${escapeHtml(b.address)||'[पता]'}, मोबाइल: ${escapeHtml(b.mobile)||'[मोबाइल]'},
+    <p>मैं, <b>${escapeHtml(b.name)}</b>, ${({'Partnership':'साझेदार','SHG/JLG':'की ओर से','Private Limited':'निदेशक','LLP':'नामित साझेदार','Other':'अधिकृत हस्ताक्षरकर्ता'})[b.constitution]||'प्रोप्राइटर'} <b>${escapeHtml(b.business)}</b>, निवासी ${escapeHtml(b.address)||'[पता]'}, मोबाइल: ${escapeHtml(b.mobile)||'[मोबाइल]'},
     अपनी व्यवसाय गतिविधि <b>${escapeHtml(current.activityName)}</b> हेतु <b>${inr(current.loan.total)}</b> की कुल ऋण सुविधा — स्थिर संपत्तियों हेतु मीयादी ऋण <b>${inr(termLoan)}</b> एवं रोज़मर्रा के परिचालन हेतु कार्यशील पूंजी वित्त <b>${inr(wcAmt)}</b> — को <b>${escapeHtml(current.loan.purpose)}</b> के लिए, बैंक के मूल्यांकन, सत्यापन व शर्तों के अधीन, विचारार्थ प्रस्तुत करता/करती हूँ।</p>
     <p>मैं कुल परियोजना लागत ${inr(c.totalProjectCost)} में से ${inr(c.meansOfFinance.promoterContribution)} की राशि स्वयं के स्रोतों से देने हेतु सहमत हूँ।
-    संलग्न परियोजना रिपोर्ट में दिए गए अनुमानित टर्नओवर व लाभप्रदता के आधार पर, मीयादी ऋण की सांकेतिक समतुल्य ईएमआई लगभग <b>${inr(c.emi)} प्रति माह</b> है (यह केवल उदाहरण हेतु दर्शाई गई है; विस्तृत चुकौती अनुसूची चयनित मासिक/त्रैमासिक समान-मूलधन संरचना पर आधारित है), जो ${current.loanTerms.tenureYears} वर्ष की अवधि में, ${current.loanTerms.moratoriumMonths} माह के स्थगन (मोरेटोरियम) के अधीन प्रस्तावित है।</p>
+    ${repayPlanText(c,true)}${c.avgDscr!==null?` संलग्न अनुमानों में औसत डीएससीआर ${c.avgDscr.toFixed(2)} है।`:''}</p>
     <p>अनुमानित वित्तीय विवरण, कार्यशील पूंजी आकलन एवं अन्य विवरण सहित विस्तृत परियोजना रिपोर्ट संलग्न है, कृपया अवलोकन करें।
     ${b.udyam?('उद्यम पंजीकरण: '+escapeHtml(b.udyam)+'।'):''} ${b.gstin?('जीएसटीएन: '+escapeHtml(b.gstin)+'।'):''}</p>
     <p>धन्यवाद सहित,</p>
@@ -6357,7 +6420,7 @@ function rCover(){
       <tr><td><b>${LANG==='hi'?'व्यवसाय गतिविधि':'Business Activity'}</b></td><td>${escapeHtml(current.activityName)}</td></tr>
       <tr><td><b>${tt('constitution')}</b></td><td>${escapeHtml(current.borrower.constitution)}</td></tr>
       <tr><td><b>${LANG==='hi'?'आवश्यक ऋण':'Loan Required'}</b></td><td>${inr(current.loan.total)}</td></tr>
-      <tr><td><b>${LANG==='hi'?'रिपोर्ट दिनांक':'Report Date'}</b></td><td>${new Date().toLocaleDateString(LANG==='hi'?'hi-IN':'en-IN')}</td></tr>
+      <tr><td><b>${LANG==='hi'?'रिपोर्ट दिनांक':'Report Date'}</b></td><td>${dmy(new Date())}</td></tr>
     </table>
     ${certHtml(window._reportCalc||calculate(current))}
     <div class="dev-credit cover">${byline()}</div>
@@ -6369,19 +6432,18 @@ function rSummary(c){
     return `<h3>कार्यकारी सारांश</h3>
     <p>${escapeHtml(current.borrower.business)}, <b>${escapeHtml(current.activityName)}</b> (${escapeHtml(current.activityCategory)}) व्यवसाय में संलग्न है।
     उधारकर्ता ने <b>${escapeHtml(current.loan.purpose)}</b> हेतु कुल <b>${inr(current.loan.total)}</b> ऋण का अनुरोध किया है।
-    अनुमानित बिक्री चालू वर्ष में ${inr(s[0])} से बढ़कर अगले दो वर्षों में ${inr(s[1])} व ${inr(s[2])} होने की संभावना है।</p>
-    <p>अनुमानित कर पश्चात लाभ क्रमशः ${inr(c.pnl[0].pat)}, ${inr(c.pnl[1].pat)} व ${inr(c.pnl[2].pat)} है, औसत अनुमानित डीएससीआर ${c.avgDscr!==null?c.avgDscr.toFixed(2):'लागू नहीं'} है।
-    प्रस्तावित मासिक किस्त (ईएमआई) लगभग ${inr(c.emi)} प्रति माह है।</p>
+    अनुमानित बिक्री वर्ष 1 में ${inr(s[0])} से बढ़कर वर्ष 3 में ${inr(s[2])}${s.length>3?` और वर्ष ${s.length} में ${inr(s[s.length-1])}`:''} होने की संभावना है।</p>
+    <p>अनुमानित कर पश्चात लाभ वर्ष 1 में ${inr(c.pnl[0].pat)}, वर्ष 3 में ${inr(c.pnl[2].pat)}${s.length>3?` और वर्ष ${s.length} में ${inr(c.pnl[s.length-1].pat)}`:''} है, ${s.length} वर्षों का औसत अनुमानित डीएससीआर ${c.avgDscr!==null?c.avgDscr.toFixed(2):'लागू नहीं'} है।
+    ${repayPlanText(c,true)}</p>
     <div class="note-box">यह प्रस्ताव सत्यापन, व्यवहार्यता आकलन एवं लागू ऋण मानदंडों के अधीन है।</div>`;
   }
   return `<h3>Executive Summary</h3>
   <p>${escapeHtml(current.borrower.business)} is engaged in <b>${escapeHtml(current.activityName)}</b> (${escapeHtml(current.activityCategory)}).
   The borrower has requested a total loan of <b>${inr(current.loan.total)}</b> for <b>${escapeHtml(current.loan.purpose)}</b>.
   Based on the sales projection provided by the borrower and activity-specific assumptions, projected sales are expected to move from
-  ${inr(s[0])} in the current year to ${inr(s[1])} and ${inr(s[2])} over the following two years.</p>
-  <p>Projected Profit After Tax is ${inr(c.pnl[0].pat)}, ${inr(c.pnl[1].pat)} and ${inr(c.pnl[2].pat)} respectively across the three years,
-  with an average projected DSCR of ${c.avgDscr!==null?c.avgDscr.toFixed(2):'Not Applicable'}. The borrower proposes to service the term loan
-  through a monthly instalment (EMI) of approximately ${inr(c.emi)} per month.</p>
+  ${inr(s[0])} in Year 1 to ${inr(s[2])} in Year 3${s.length>3?` and ${inr(s[s.length-1])} in Year ${s.length}`:''}.</p>
+  <p>Projected Profit After Tax is ${inr(c.pnl[0].pat)} in Year 1, ${inr(c.pnl[2].pat)} in Year 3${s.length>3?` and ${inr(c.pnl[s.length-1].pat)} in Year ${s.length}`:''},
+  with an average projected DSCR over ${s.length} years of ${c.avgDscr!==null?c.avgDscr.toFixed(2):'Not Applicable'}. ${repayPlanText(c,false)}</p>
   <div class="note-box">The proposal is subject to verification, viability assessment and applicable lending norms.</div>`;
 }
 function rBorrower(){
@@ -6531,11 +6593,16 @@ function rAssumptions(){
   ${ASSUMPTION_FIELDS.map(row=>`<tr><td>${afLabel(row)}</td><td>${a[row[0]]}${row[0].includes('Days')?(LANG==='hi'?' दिन':' days'):'%'}</td><td>${isModified(current,row[0])?tt('modifiedTag'):tt('defaultTag')}</td></tr>`).join('')}
   </table>`;
 }
+/* v3.6: one column per projected year (3 to 10) */
+function yLab(i){ return (LANG==='hi'?'वर्ष ':'Year ')+(i+1); }
+function yrTh(c){ return c.sales.map((_,i)=>`<th>${yLab(i)}</th>`).join(''); }
+function yrTds(c,f){ return c.sales.map((_,i)=>`<td>${f(i)}</td>`).join(''); }
+function yrTbl(c){ return `<table class="yr-t${c.sales.length>5?' yr-wide':''}">`; }
 function rSales(c){
-  return `<h3>${tt('stepSales')}</h3><table><tr><th>${LANG==='hi'?'वर्ष':'Year'}</th><th>${LANG==='hi'?'अनुमानित बिक्री':'Projected Sales'}</th></tr>
-  <tr><td>${LANG==='hi'?'वर्ष 1':'Year 1'}</td><td>${inr(c.sales[0])}</td></tr>
-  <tr><td>${LANG==='hi'?'वर्ष 2':'Year 2'}</td><td>${inr(c.sales[1])}</td></tr>
-  <tr><td>${LANG==='hi'?'वर्ष 3':'Year 3'}</td><td>${inr(c.sales[2])}</td></tr></table>`;
+  const hi=LANG==='hi', g=(+c.salesGrowthAfterPct||0).toFixed(1).replace(/\.0$/,'');
+  return `<h3>${tt('stepSales')}</h3><table><tr><th>${hi?'वर्ष':'Year'}</th><th>${hi?'अनुमानित बिक्री':'Projected Sales'}</th></tr>
+  ${c.sales.map((v,i)=>`<tr><td>${yLab(i)}${i>=3?(hi?' (अनुमान)':' (extended)'):''}</td><td>${inr(v)}</td></tr>`).join('')}</table>
+  ${c.sales.length>3?`<p class="small muted">${hi?`वर्ष 4 से बिक्री ${g}% वार्षिक की दर से बढ़ाई गई है ${c.salesGrowthAuto?'(वर्ष 2 से 3 की वृद्धि, अधिकतम 5%)':'(मान्यताएँ स्क्रीन पर दर्ज दर)'}, ताकि अनुमान पूरी ऋण अवधि को कवर करें।`:`From Year 4, sales are grown at ${g}% a year ${c.salesGrowthAuto?'(the Year 2 to Year 3 growth, capped at 5%)':'(the rate set on the Assumptions screen)'}, so the projections cover the whole loan period.`}</p>`:''}`;
 }
 const PNL_LABELS = {sales:["Sales","बिक्री"],cos:["Cost of Sales","बिक्री लागत"],gp:["Gross Profit","सकल लाभ"],
   employee:["Employee Cost","कर्मचारी लागत"],rent:["Rent","किराया"],elec:["Electricity","बिजली"],transport:["Transport","परिवहन"],
@@ -6545,9 +6612,8 @@ const PNL_LABELS = {sales:["Sales","बिक्री"],cos:["Cost of Sales","�
 function pl(k){ return PNL_LABELS[k][LANG==='hi'?1:0]; }
 function rPnl(c){
   const rows = ["sales","cos","gp","employee","rent","elec","transport","admin","selling","repairs","other","ebitda","depr","interest","pbt","tax","pat"];
-  const yrHdr = LANG==='hi' ? ["वर्ष 1","वर्ष 2","वर्ष 3"] : ["Year 1","Year 2","Year 3"];
-  return `<h3>${tt('stepBorrower')==='Borrower Details'?'Projected Profit & Loss':'अनुमानित लाभ-हानि'}</h3><table><tr><th>${LANG==='hi'?'विवरण':'Particulars'}</th><th>${yrHdr[0]}</th><th>${yrHdr[1]}</th><th>${yrHdr[2]}</th></tr>
-  ${rows.map(k=>`<tr class="${k==='pat'||k==='ebitda'?'total':''}"><td>${pl(k)}</td><td>${inr(c.pnl[0][k])}</td><td>${inr(c.pnl[1][k])}</td><td>${inr(c.pnl[2][k])}</td></tr>`).join('')}
+  return `<h3>${tt('stepBorrower')==='Borrower Details'?'Projected Profit & Loss':'अनुमानित लाभ-हानि'}</h3>${yrTbl(c)}<tr><th>${LANG==='hi'?'विवरण':'Particulars'}</th>${yrTh(c)}</tr>
+  ${rows.map(k=>`<tr class="${k==='pat'||k==='ebitda'?'total':''}"><td>${pl(k)}</td>${yrTds(c,i=>inr(c.pnl[i][k]))}</tr>`).join('')}
   </table><p class="small muted">${LANG==='hi'?'सभी व्यय गतिविधि-विशिष्ट मान्यताओं से अनुमानित बिक्री पर लागू होकर निकाले गए हैं।':'All expenses flow from activity-specific assumptions applied to projected sales.'}</p>`;
 }
 const BS_LABELS = {nfa:["Net Fixed Assets","शुद्ध स्थिर संपत्ति"],inventory:["Inventory","स्टॉक"],receivables:["Receivables","प्राप्य"],
@@ -6564,29 +6630,27 @@ function cashDeficitNote(){
 function rBS(c){
   const rows = [["nfa","assets"],["inventory","assets"],["receivables","assets"],["cash","assets"],["otherCA","assets"],["total","assets"]];
   const liab = [["promoterCapital","liabilities"],["retainedEarnings","liabilities"],["termLoan","liabilities"],["wcBorrowing","liabilities"],["creditors","liabilities"],["otherCL","liabilities"],["additionalFunding","liabilities"],["total","liabilities"]];
-  const yrHdr = LANG==='hi' ? ["वर्ष 1","वर्ष 2","वर्ष 3"] : ["Year 1","Year 2","Year 3"];
   const anyFunding = c.balanceSheet.some(b=>b.liabilities.additionalFunding>0);
   return `<h3>${LANG==='hi'?'अनुमानित तुलन पत्र':'Projected Balance Sheet'}</h3>
-  <table><tr><th>${LANG==='hi'?'संपत्ति':'Assets'}</th><th>${yrHdr[0]}</th><th>${yrHdr[1]}</th><th>${yrHdr[2]}</th></tr>
-  ${rows.map(([k,g])=>`<tr class="${k==='total'?'total':''}"><td>${bl(k)}</td><td>${inr(c.balanceSheet[0][g][k])}</td><td>${inr(c.balanceSheet[1][g][k])}</td><td>${inr(c.balanceSheet[2][g][k])}</td></tr>`).join('')}
+  ${yrTbl(c)}<tr><th>${LANG==='hi'?'संपत्ति':'Assets'}</th>${yrTh(c)}</tr>
+  ${rows.map(([k,g])=>`<tr class="${k==='total'?'total':''}"><td>${bl(k)}</td>${yrTds(c,i=>inr(c.balanceSheet[i][g][k]))}</tr>`).join('')}
   </table>
-  <table><tr><th>${LANG==='hi'?'देनदारियाँ':'Liabilities'}</th><th>${yrHdr[0]}</th><th>${yrHdr[1]}</th><th>${yrHdr[2]}</th></tr>
-  ${liab.map(([k,g])=>`<tr class="${k==='total'?'total':(k==='additionalFunding'&&anyFunding?'mismatch-row':'')}"><td>${bl(k)}</td><td>${inr(c.balanceSheet[0][g][k])}</td><td>${inr(c.balanceSheet[1][g][k])}</td><td>${inr(c.balanceSheet[2][g][k])}</td></tr>`).join('')}
+  ${yrTbl(c)}<tr><th>${LANG==='hi'?'देनदारियाँ':'Liabilities'}</th>${yrTh(c)}</tr>
+  ${liab.map(([k,g])=>`<tr class="${k==='total'?'total':(k==='additionalFunding'&&anyFunding?'mismatch-row':'')}"><td>${bl(k)}</td>${yrTds(c,i=>inr(c.balanceSheet[i][g][k]))}</tr>`).join('')}
   </table>
   <p class="small muted">${LANG==='hi'?'नकद / बैंक, अनुमानित नकदी प्रवाह विवरण से प्राप्त किया गया है — कोई अस्पष्ट संतुलन आंकड़ा उपयोग नहीं किया गया है। नकद / बैंक कभी ऋणात्मक नहीं दिखाया जाता; कोई घाटा उत्पन्न होने पर वह "अतिरिक्त अल्पकालिक वित्त आवश्यकता" के रूप में देनदारियों में अलग से दर्शाया जाता है।':'Cash / Bank is derived from the Projected Cash Flow Statement — the Balance Sheet is not force-tallied using any unexplained figure. Cash / Bank is never shown as negative; any shortfall instead appears separately under liabilities as an "Additional Short-Term Funding Requirement".'}</p>
   ${anyFunding ? `<div class="note-box">${cashDeficitNote()}</div>` : ''}`;
 }
 function rCF(c){
-  const yrHdr = LANG==='hi' ? ["वर्ष 1","वर्ष 2","वर्ष 3"] : ["Year 1","Year 2","Year 3"];
   const anyFunding = c.cashFlow.some(cf=>cf.fundingRequired>0);
-  return `<h3>${LANG==='hi'?'अनुमानित नकदी प्रवाह':'Projected Cash Flow'}</h3><table><tr><th>${LANG==='hi'?'विवरण':'Particulars'}</th><th>${yrHdr[0]}</th><th>${yrHdr[1]}</th><th>${yrHdr[2]}</th></tr>
-  <tr><td>${LANG==='hi'?'परिचालन गतिविधियों से नकदी':'Cash from Operating Activities'}</td><td>${inr(c.cashFlow[0].operating)}</td><td>${inr(c.cashFlow[1].operating)}</td><td>${inr(c.cashFlow[2].operating)}</td></tr>
-  <tr><td>${LANG==='hi'?'निवेश गतिविधियों से नकदी':'Cash from Investing Activities'}</td><td>${inr(c.cashFlow[0].investing)}</td><td>${inr(c.cashFlow[1].investing)}</td><td>${inr(c.cashFlow[2].investing)}</td></tr>
-  <tr><td>${LANG==='hi'?'वित्तपोषण गतिविधियों से नकदी (सम्मिलित, नीचे देखें)':'Cash from Financing Activities (includes funding below, if any)'}</td><td>${inr(c.cashFlow[0].financing)}</td><td>${inr(c.cashFlow[1].financing)}</td><td>${inr(c.cashFlow[2].financing)}</td></tr>
-  <tr class="${anyFunding?'mismatch-row':''}"><td>${LANG==='hi'?'— जिसमें: सांकेतिक अतिरिक्त अल्पकालिक वित्त आवश्यकता':'— of which: Indicative Additional Short-Term Funding Requirement'}</td><td>${inr(c.cashFlow[0].fundingRequired)}</td><td>${inr(c.cashFlow[1].fundingRequired)}</td><td>${inr(c.cashFlow[2].fundingRequired)}</td></tr>
-  <tr class="total"><td>${LANG==='hi'?'शुद्ध नकदी प्रवाह':'Net Cash Flow'}</td><td>${inr(c.cashFlow[0].net)}</td><td>${inr(c.cashFlow[1].net)}</td><td>${inr(c.cashFlow[2].net)}</td></tr>
-  <tr><td>${LANG==='hi'?'प्रारंभिक नकद':'Opening Cash'}</td><td>${inr(c.cashFlow[0].opening)}</td><td>${inr(c.cashFlow[1].opening)}</td><td>${inr(c.cashFlow[2].opening)}</td></tr>
-  <tr class="total"><td>${LANG==='hi'?'अंतिम नकद':'Closing Cash'}</td><td>${inr(c.cashFlow[0].closing)}</td><td>${inr(c.cashFlow[1].closing)}</td><td>${inr(c.cashFlow[2].closing)}</td></tr>
+  return `<h3>${LANG==='hi'?'अनुमानित नकदी प्रवाह':'Projected Cash Flow'}</h3>${yrTbl(c)}<tr><th>${LANG==='hi'?'विवरण':'Particulars'}</th>${yrTh(c)}</tr>
+  <tr><td>${LANG==='hi'?'परिचालन गतिविधियों से नकदी':'Cash from Operating Activities'}</td>${yrTds(c,i=>inr(c.cashFlow[i].operating))}</tr>
+  <tr><td>${LANG==='hi'?'निवेश गतिविधियों से नकदी':'Cash from Investing Activities'}</td>${yrTds(c,i=>inr(c.cashFlow[i].investing))}</tr>
+  <tr><td>${LANG==='hi'?'वित्तपोषण गतिविधियों से नकदी (सम्मिलित, नीचे देखें)':'Cash from Financing Activities (includes funding below, if any)'}</td>${yrTds(c,i=>inr(c.cashFlow[i].financing))}</tr>
+  <tr class="${anyFunding?'mismatch-row':''}"><td>${LANG==='hi'?'— जिसमें: सांकेतिक अतिरिक्त अल्पकालिक वित्त आवश्यकता':'— of which: Indicative Additional Short-Term Funding Requirement'}</td>${yrTds(c,i=>inr(c.cashFlow[i].fundingRequired))}</tr>
+  <tr class="total"><td>${LANG==='hi'?'शुद्ध नकदी प्रवाह':'Net Cash Flow'}</td>${yrTds(c,i=>inr(c.cashFlow[i].net))}</tr>
+  <tr><td>${LANG==='hi'?'प्रारंभिक नकद':'Opening Cash'}</td>${yrTds(c,i=>inr(c.cashFlow[i].opening))}</tr>
+  <tr class="total"><td>${LANG==='hi'?'अंतिम नकद':'Closing Cash'}</td>${yrTds(c,i=>inr(c.cashFlow[i].closing))}</tr>
   </table>
   <p class="small muted">${LANG==='hi'?'अंतिम नकद कभी ऋणात्मक नहीं दिखाया जाता — किसी वर्ष में नकदी की कमी होने पर, उतनी राशि उसी वर्ष एक सांकेतिक अतिरिक्त अल्पकालिक वित्त आवश्यकता (वित्तपोषण अंतर्वाह के रूप में) मानकर अंतिम नकद को शून्य तक लाया जाता है; यह राशि तुलन पत्र में संचयी रूप से देनदारियों में भी दर्शाई जाती है।':'Closing Cash is never shown as negative — if a year would otherwise run short, that shortfall is assumed as an indicative additional short-term funding inflow for that year (bringing Closing Cash to zero), and the same amount is carried cumulatively into the Balance Sheet as a liability.'}</p>
   ${anyFunding ? `<div class="note-box">${cashDeficitNote()}</div>` : ''}`;
@@ -6663,12 +6727,12 @@ function benchmarkAnalysis(c){
   const rows = []; const flags = [];
   Object.keys(RATIO_NORMS).forEach(key=>{
     const norm = RATIO_NORMS[key];
-    const series = [0,1,2].map(i=>c.ratios[i][key]);
+    const series = c.ratios.map(r=>r[key]);
     const valid = series.filter(v=>v!==null);
     if(!valid.length) return;
     const latest = valid[valid.length-1];
     const breach = norm.dir==='higher' ? latest < norm.threshold : latest > norm.threshold;
-    const first = series[0], last = series[2];
+    const first = series[0], last = series[series.length-1];
     const deteriorating = (!breach && first!==null && last!==null) ? (norm.dir==='higher' ? last < first : last > first) : false;
     const status = breach ? 'bad' : (deteriorating ? 'warn' : 'good');
     if(status!=='good') flags.push(key);
@@ -6676,14 +6740,14 @@ function benchmarkAnalysis(c){
   });
   let dscrStatus = null;
   if(c.avgDscr!==null){
-    const breach = c.avgDscr<1.5 || (c.minDscr!==null && c.minDscr<1.2);
+    const breach = c.avgDscr<1.5 || (c.minDscr!==null && c.minDscr<1.25);
     const withVal = c.dscrYearly.filter(d=>d.dscr!==null);
     const deteriorating = !breach && withVal.length>1 && withVal[withVal.length-1].dscr < withVal[0].dscr;
     dscrStatus = breach ? 'bad' : (deteriorating ? 'warn' : 'good');
     if(dscrStatus!=='good') flags.push('dscr');
   }
   ['gpMargin','ebitdaMargin','npMargin'].forEach(key=>{
-    const first=c.ratios[0][key], last=c.ratios[2][key];
+    const first=c.ratios[0][key], last=c.ratios[c.ratios.length-1][key];
     if(first!==null && last!==null && last < first-0.5 && !flags.includes('margin')) flags.push('margin');
   });
   return { rows, dscrStatus, flags };
@@ -6703,7 +6767,6 @@ function rRatios(c){
     ["Interest Coverage Ratio","ब्याज कवरेज अनुपात","interestCoverage",""],["Stock Holding Period","स्टॉक अवधि","stockDays",LANG==='hi'?' दिन':' days'],
     ["Debtor Holding Period","देनदार अवधि","debtorDays",LANG==='hi'?' दिन':' days'],["Creditor Holding Period","लेनदार अवधि","creditorDays",LANG==='hi'?' दिन':' days'],
     ["Working Capital Cycle","कार्यशील पूंजी चक्र","wcCycle",LANG==='hi'?' दिन':' days']];
-  const yrHdr = LANG==='hi' ? ["वर्ष 1","वर्ष 2","वर्ष 3"] : ["Year 1","Year 2","Year 3"];
   const na = LANG==='hi'?'लागू नहीं':'Not Applicable';
   const hi = LANG==='hi';
   const dscrRows = c.dscrYearly.map((d,i)=>`<tr><td>${LANG==='hi'?'वर्ष':'Year'} ${i+1}</td><td>${inr(d.cashAccrual)}</td><td>${inr(d.interest)}</td><td>${inr(d.principal)}</td><td>${inr(d.debtService)}</td><td>${d.dscr!==null?d.dscr.toFixed(2):na}</td></tr>`).join('');
@@ -6712,20 +6775,20 @@ function rRatios(c){
     const normTxt = (r.dir==='higher'?'≥ ':'≤ ')+r.threshold.toFixed(2);
     return `<tr class="${r.status==='bad'?'mismatch-row':''}"><td>${r.label}</td><td>${r.latest.toFixed(2)}</td><td>${normTxt}</td><td>${statusBadgeHtml(r.status,r.dir)}</td></tr>`;
   }).join('');
-  const dscrBmRow = bm.dscrStatus ? `<tr class="${bm.dscrStatus==='bad'?'mismatch-row':''}"><td>DSCR (${hi?'औसत':'Average'})</td><td>${c.avgDscr.toFixed(2)}</td><td>≥ 1.50 (${hi?'न्यूनतम वर्ष':'min. year'} ≥ 1.20)</td><td>${statusBadgeHtml(bm.dscrStatus,'higher')}</td></tr>` : '';
+  const dscrBmRow = bm.dscrStatus ? `<tr class="${bm.dscrStatus==='bad'?'mismatch-row':''}"><td>DSCR (${hi?'औसत':'Average'})</td><td>${c.avgDscr.toFixed(2)}</td><td>≥ 1.50 (${hi?'न्यूनतम वर्ष':'min. year'} ≥ 1.25)</td><td>${statusBadgeHtml(bm.dscrStatus,'higher')}</td></tr>` : '';
   const suggestionBlock = bm.flags.length ? `<h3>${hi?'सुझाव: अनुमानित आंकड़ों को कैसे बेहतर करें':'Suggestions to Improve the Projected Figures'}</h3>
     <ul class="check-list">${bm.flags.map(k=>{
       const label = k==='dscr' ? 'DSCR' : (k==='margin' ? (hi?'लाभप्रदता मार्जिन (घटती प्रवृत्ति)':'Profitability Margins (declining trend)') : RATIO_NORMS[k].label[hi?1:0]);
       return `<li class="warn"><b>${label}:</b> ${RATIO_SUGGESTIONS[k][hi?1:0]}</li>`;
     }).join('')}</ul>` : `<p class="muted small">${hi?'सभी बेंचमार्क किए गए अनुपात सामान्यतः प्रयुक्त मानकों के भीतर हैं तथा वर्षों में स्थिर अथवा बेहतर हो रहे हैं।':'All benchmarked ratios are within commonly used norms and are stable or improving across the years.'}</p>`;
   return `<h3>${LANG==='hi'?'वित्तीय अनुपात':'Financial Ratios'}</h3>
-  <table><tr><th>${LANG==='hi'?'अनुपात':'Ratio'}</th><th>${yrHdr[0]}</th><th>${yrHdr[1]}</th><th>${yrHdr[2]}</th></tr>
-  ${rows.map(([en,hi2,k,suf])=>`<tr><td>${LANG==='hi'?hi2:en}</td>${[0,1,2].map(i=>{const v=c.ratios[i][k]; return `<td>${v===null?na:(typeof v==='number'?(Number.isInteger(v)?v:v.toFixed(2)):v)+suf}</td>`;}).join('')}</tr>`).join('')}
+  ${yrTbl(c)}<tr><th>${LANG==='hi'?'अनुपात':'Ratio'}</th>${yrTh(c)}</tr>
+  ${rows.map(([en,hi2,k,suf])=>`<tr><td>${LANG==='hi'?hi2:en}</td>${c.ratios.map((_r,i)=>{const v=c.ratios[i][k]; return `<td>${v===null?na:(typeof v==='number'?(Number.isInteger(v)?v:v.toFixed(2)):v)+suf}</td>`;}).join('')}</tr>`).join('')}
   </table>
   <h3>DSCR</h3>
   <table><tr><th>${LANG==='hi'?'वर्ष':'Year'}</th><th>${LANG==='hi'?'नकदी संचयन':'Cash Accrual'}</th><th>${LANG==='hi'?'ब्याज':'Interest'}</th><th>${LANG==='hi'?'मूलधन चुकौती':'Principal Repayment'}</th><th>${LANG==='hi'?'कुल ऋण सेवा':'Total Debt Service'}</th><th>DSCR</th></tr>
   ${dscrRows}</table>
-  <p><b>${LANG==='hi'?'औसत डीएससीआर:':'Average DSCR:'}</b> ${c.avgDscr!==null?c.avgDscr.toFixed(2):na} &nbsp; <b>${LANG==='hi'?'न्यूनतम डीएससीआर:':'Minimum DSCR:'}</b> ${c.minDscr!==null?c.minDscr.toFixed(2):na}</p>
+  <p><b>${LANG==='hi'?'औसत डीएससीआर:':'Average DSCR:'}</b> ${c.avgDscr!==null?c.avgDscr.toFixed(2):na} &nbsp; <b>${LANG==='hi'?'न्यूनतम डीएससीआर:':'Minimum DSCR:'}</b> ${c.minDscr!==null?c.minDscr.toFixed(2):na}${c.tenureBeyondTable?(LANG==='hi'?` — अनुमान पहले ${c.nYears} वर्षों के हैं; ऋण अवधि इससे लंबी है।`:` — projections cover the first ${c.nYears} years; the loan runs longer.`):''}</p>
   <h3>${hi?'सामान्यतः प्रयुक्त मानकों की तुलना में सांकेतिक बेंचमार्किंग':'Indicative Benchmarking Against Commonly Used Norms'}</h3>
   <p class="muted small">${hi?'ये सीमाएँ भारतीय बैंकिंग में सामान्यतः प्रयुक्त संकेतक हैं (टंडन/नायक समिति की कार्यशील पूंजी परंपराओं तथा सामान्य ऋण मूल्यांकन व्यवहार पर आधारित) — ये कोई सांविधिक आरबीआई सीमा नहीं हैं तथा ऋणदाता बैंक की अपनी ऋण नीति की जगह नहीं ले सकतीं, जो भिन्न मानक अपना सकती है।':'These thresholds are commonly used indicative markers in Indian bank credit appraisal (broadly drawn from Tandon/Nayak Committee working-capital conventions and common term-lending practice) — they are not statutory RBI limits and do not substitute for the lending bank\'s own credit policy, which may apply different thresholds.'}</p>
   <table><tr><th>${hi?'अनुपात':'Ratio'}</th><th>${hi?'नवीनतम अनुमानित मूल्य':'Latest Projected Value'}</th><th>${hi?'सामान्यतः प्रयुक्त मानक':'Commonly Used Norm'}</th><th>${hi?'स्थिति':'Status'}</th></tr>
@@ -6734,15 +6797,14 @@ function rRatios(c){
   <div class="note-box">${LANG==='hi'?'ये अनुपात व बेंचमार्क केवल जानकारी व सुझाव हेतु हैं तथा ऋणदाता बैंक द्वारा समीक्षा के लिए प्रस्तुत किए गए हैं। ये किसी पात्रता, स्वीकृति अथवा ऋण जोखिम ग्रेड का संकेत नहीं देते — यह निर्णय पूर्णतः बैंक की ऋण मूल्यांकन प्रक्रिया व प्रचलित नीति के अधीन है।':'These ratios and benchmarks are financial information and suggestions presented for the lending bank\'s review and appraisal. They do not indicate eligibility, approval or a credit risk grade — that assessment remains entirely the lending bank\'s, under its own credit appraisal process and prevailing policy.'}</div>`;
 }
 function rBreakeven(c){
-  const yrHdr = LANG==='hi' ? ["वर्ष 1","वर्ष 2","वर्ष 3"] : ["Year 1","Year 2","Year 3"];
   const na = LANG==='hi'?'लागू नहीं':'Not Applicable';
-  return `<h3>${LANG==='hi'?'सम-विच्छेद विश्लेषण':'Break-even Analysis'}</h3><table><tr><th>${LANG==='hi'?'विवरण':'Particulars'}</th><th>${yrHdr[0]}</th><th>${yrHdr[1]}</th><th>${yrHdr[2]}</th></tr>
-  <tr><td>${LANG==='hi'?'स्थिर लागत':'Fixed Cost'}</td><td>${inr(c.breakeven[0].fixed)}</td><td>${inr(c.breakeven[1].fixed)}</td><td>${inr(c.breakeven[2].fixed)}</td></tr>
-  <tr><td>${LANG==='hi'?'परिवर्तनशील लागत':'Variable Cost'}</td><td>${inr(c.breakeven[0].variable)}</td><td>${inr(c.breakeven[1].variable)}</td><td>${inr(c.breakeven[2].variable)}</td></tr>
-  <tr><td>${LANG==='hi'?'अंशदान':'Contribution'}</td><td>${inr(c.breakeven[0].contribution)}</td><td>${inr(c.breakeven[1].contribution)}</td><td>${inr(c.breakeven[2].contribution)}</td></tr>
-  <tr><td>P/V ${LANG==='hi'?'अनुपात':'Ratio'}</td><td>${pct(c.breakeven[0].pvRatio,1)}</td><td>${pct(c.breakeven[1].pvRatio,1)}</td><td>${pct(c.breakeven[2].pvRatio,1)}</td></tr>
-  <tr class="total"><td>${LANG==='hi'?'सम-विच्छेद बिक्री':'Break-even Sales'}</td><td>${c.breakeven[0].beSales!==null?inr(c.breakeven[0].beSales):na}</td><td>${c.breakeven[1].beSales!==null?inr(c.breakeven[1].beSales):na}</td><td>${c.breakeven[2].beSales!==null?inr(c.breakeven[2].beSales):na}</td></tr>
-  <tr><td>${LANG==='hi'?'अनुमानित बिक्री का सम-विच्छेद %':'Break-even % of Projected Sales'}</td><td>${c.breakeven[0].bePct!==null?pct(c.breakeven[0].bePct,1):na}</td><td>${c.breakeven[1].bePct!==null?pct(c.breakeven[1].bePct,1):na}</td><td>${c.breakeven[2].bePct!==null?pct(c.breakeven[2].bePct,1):na}</td></tr>
+  return `<h3>${LANG==='hi'?'सम-विच्छेद विश्लेषण':'Break-even Analysis'}</h3>${yrTbl(c)}<tr><th>${LANG==='hi'?'विवरण':'Particulars'}</th>${yrTh(c)}</tr>
+  <tr><td>${LANG==='hi'?'स्थिर लागत':'Fixed Cost'}</td>${yrTds(c,i=>inr(c.breakeven[i].fixed))}</tr>
+  <tr><td>${LANG==='hi'?'परिवर्तनशील लागत':'Variable Cost'}</td>${yrTds(c,i=>inr(c.breakeven[i].variable))}</tr>
+  <tr><td>${LANG==='hi'?'अंशदान':'Contribution'}</td>${yrTds(c,i=>inr(c.breakeven[i].contribution))}</tr>
+  <tr><td>P/V ${LANG==='hi'?'अनुपात':'Ratio'}</td>${yrTds(c,i=>pct(c.breakeven[i].pvRatio,1))}</tr>
+  <tr class="total"><td>${LANG==='hi'?'सम-विच्छेद बिक्री':'Break-even Sales'}</td>${yrTds(c,i=>c.breakeven[i].beSales!==null?inr(c.breakeven[i].beSales):na)}</tr>
+  <tr><td>${LANG==='hi'?'अनुमानित बिक्री का सम-विच्छेद %':'Break-even % of Projected Sales'}</td>${yrTds(c,i=>c.breakeven[i].bePct!==null?pct(c.breakeven[i].bePct,1):na)}</tr>
   </table>
   <p class="small muted">${LANG==='hi'?'स्थिर लागत में कर्मचारी लागत, किराया, बिजली, प्रशासनिक व्यय, मरम्मत, अन्य परिचालन व्यय, मूल्यह्रास व ब्याज शामिल हैं। परिवर्तनशील लागत में बिक्री लागत, परिवहन व विक्रय व्यय शामिल हैं। यह मान्यताओं की सीमा के अनुसार एक अनुमानित सन्निकटन है।':'Fixed cost includes employee cost, rent, electricity, administrative expenses, repairs, other operating expenses, depreciation and interest. Variable cost includes cost of sales, transport and selling expenses. This is an indicative approximation based on the granularity of activity assumptions used.'}</p>`;
 }
@@ -6796,9 +6858,9 @@ function rInterpretation(c){
     : `<p><b>Ratio Benchmarking:</b> All benchmarked ratios are within commonly used norms.</p>`;
   if(LANG==='hi'){
     return `<h3>वित्तीय व्याख्या</h3>
-    <p><b>बिक्री:</b> अनुमानित बिक्री ${inr(s[0])} से बढ़कर ${inr(s[1])} व ${inr(s[2])} होने की संभावना है।</p>
-    <p><b>लाभप्रदता:</b> उपयोग की गई मान्यताओं के अंतर्गत प्रस्तावित व्यवसाय ${profitable?'लाभप्रद बना रहता है':'कम से कम एक वर्ष में हानि दर्शाता है'}, ईबीआईटीडीए मार्जिन ${pct(c.ratios[0].ebitdaMargin,1)}, ${pct(c.ratios[1].ebitdaMargin,1)} व ${pct(c.ratios[2].ebitdaMargin,1)} है।</p>
-    <p><b>चुकौती:</b> अनुमानित नकदी संचयन एवं औसत डीएससीआर ${c.avgDscr!==null?c.avgDscr.toFixed(2):'लागू नहीं'} ऋण चुकौती क्षमता का अनुमानित संकेत देते हैं। सांकेतिक समतुल्य ईएमआई केवल उदाहरण हेतु लगभग ${inr(c.emi)} प्रति माह है (यह वास्तविक अनुसूचित किस्त नहीं है)।</p>
+    <p><b>बिक्री:</b> अनुमानित बिक्री वर्ष 1 में ${inr(s[0])} से बढ़कर वर्ष ${s.length} में ${inr(s[s.length-1])} होने की संभावना है।</p>
+    <p><b>लाभप्रदता:</b> उपयोग की गई मान्यताओं के अंतर्गत प्रस्तावित व्यवसाय ${profitable?'लाभप्रद बना रहता है':'कम से कम एक वर्ष में हानि दर्शाता है'}, ईबीआईटीडीए मार्जिन वर्ष 1 में ${pct(c.ratios[0].ebitdaMargin,1)} और वर्ष ${c.ratios.length} में ${pct(c.ratios[c.ratios.length-1].ebitdaMargin,1)} है।</p>
+    <p><b>चुकौती:</b> अनुमानित नकदी संचयन एवं औसत डीएससीआर ${c.avgDscr!==null?c.avgDscr.toFixed(2):'लागू नहीं'} ऋण चुकौती क्षमता का अनुमानित संकेत देते हैं। ${repayPlanText(c,true)}</p>
     <p><b>कार्यशील पूंजी:</b> कार्यशील पूंजी का आकलन टर्नओवर पद्धति द्वारा किया गया है, जिसे परिचालन चक्र पद्धति से क्रॉस-चेक किया गया है।</p>
     ${wcLineHi}
     ${loanLineHi}
@@ -6806,9 +6868,9 @@ function rInterpretation(c){
     <div class="note-box">यह अनुमानित रिपोर्ट प्रदत्त सूचना व मान्यताओं पर आधारित है, बैंक द्वारा विचार/समीक्षा हेतु है। सत्यापन, ऋण मूल्यांकन, पात्रता व अंतिम निर्णय पूर्णतः ऋणदाता बैंक की जिम्मेदारी है।</div>`;
   }
   return `<h3>Financial Interpretation</h3>
-  <p><b>Sales:</b> Sales are projected to move from ${inr(s[0])} to ${inr(s[1])} and ${inr(s[2])} over three years.</p>
-  <p><b>Profitability:</b> The projected business ${profitable?'remains profitable':'shows losses in at least one projected year'} under the assumptions used, with EBITDA margins of ${pct(c.ratios[0].ebitdaMargin,1)}, ${pct(c.ratios[1].ebitdaMargin,1)} and ${pct(c.ratios[2].ebitdaMargin,1)}.</p>
-  <p><b>Repayment:</b> Projected cash accrual and an average DSCR of ${c.avgDscr!==null?c.avgDscr.toFixed(2):'Not Applicable'} give an indicative sense of debt-servicing capacity. An Indicative Equivalent EMI is shown for illustration only at approximately ${inr(c.emi)} per month (this is not the actual scheduled instalment).</p>
+  <p><b>Sales:</b> Sales are projected to move from ${inr(s[0])} in Year 1 to ${inr(s[s.length-1])} in Year ${s.length}.</p>
+  <p><b>Profitability:</b> The projected business ${profitable?'remains profitable':'shows losses in at least one projected year'} under the assumptions used, with an EBITDA margin of ${pct(c.ratios[0].ebitdaMargin,1)} in Year 1 and ${pct(c.ratios[c.ratios.length-1].ebitdaMargin,1)} in Year ${c.ratios.length}.</p>
+  <p><b>Repayment:</b> Projected cash accrual and an average DSCR of ${c.avgDscr!==null?c.avgDscr.toFixed(2):'Not Applicable'} give an indicative sense of debt-servicing capacity. ${repayPlanText(c,false)}</p>
   <p><b>Working Capital:</b> Working capital is assessed using the Turnover Method, cross-checked against the Operating Cycle Method.</p>
   ${wcLineEn}
   ${loanLineEn}
@@ -6829,6 +6891,8 @@ function rMethodology(){
   <tr><td>${hi?'स्वामी आहरण':'Owner Drawings'}</td><td>${s.ownerDrawingsPct}% ${hi?'कर पश्चात लाभ का':'of Profit After Tax'}</td></tr>
   <tr><td>${hi?'अनुमानित कर दर':'Estimated Tax Rate'}</td><td>${s.taxRatePct}%</td></tr>
   <tr><td>${hi?'ब्याज दर':'Interest Rate'}</td><td>${current.loanTerms.interestRatePct}% ${hi?'वार्षिक':'p.a.'}</td></tr>
+  <tr><td>${hi?'अनुमान अवधि':'Projection period'}</td><td>${(window._reportCalc||{}).nYears||3} ${hi?'वर्ष (पूरी ऋण अवधि, अधिकतम 10)':'years (the whole loan period, up to 10)'}</td></tr>
+  <tr><td>${hi?'वर्ष 4 से बिक्री वृद्धि':'Sales growth from Year 4'}</td><td>${(((window._reportCalc||{}).salesGrowthAfterPct)||0).toFixed(1)}% ${hi?'वार्षिक':'a year'}${((window._reportCalc||{}).salesGrowthAuto)?(hi?' (स्वतः)':' (auto)'):''}</td></tr>
   </table>
   <p class="small muted">${hi?'अनुमानित कर दर: लागू अनुमानित दर दर्ज करें। 0% का अर्थ है कि कर का अनुमान नहीं लगाया गया है, इसका मतलब यह नहीं कि व्यवसाय कर-मुक्त है।':'Estimated Tax Rate: enter the applicable estimated rate. 0% means tax has not been estimated and must not be interpreted as tax-free.'}</p>
   <p class="small muted">${hi?'भूमि व प्रारंभिक व्यय दोनों गैर-मूल्यह्रास योग्य हैं — इन्हें भवन/मशीनरी/अन्य स्थिर संपत्तियों में शामिल नहीं किया गया है और इन पर कोई मूल्यह्रास प्रभारित नहीं किया गया है; ये लागत मूल्य पर शुद्ध स्थिर संपत्ति में शामिल रहते हैं।':'Land and Preliminary Expenses are both non-depreciable — they are not folded into Building/Machinery/Other Fixed Assets and no depreciation is charged on them; they remain included in Net Fixed Assets at cost.'}</p>`;
@@ -6860,17 +6924,17 @@ function rConclusion(c){
     <p>गतिविधि-विशिष्ट मान्यताओं एवं दिए गए बिक्री अनुमान के आधार पर, ${escapeHtml(current.borrower.business)} हेतु प्रस्तावित परियोजना
     ${c.checklist[c.checklist.length-1].pass?'गणितीय रूप से सुसंगत व पूर्ण':'अपूर्ण'} अनुमानित वित्तीय विवरण प्रस्तुत करती है।
     कुल ऋण आवश्यकता ${inr(current.loan.total)} में स्थिर संपत्तियों हेतु मीयादी ऋण ${inr(c.termLoan)} एवं रोज़मर्रा के परिचालन हेतु कार्यशील पूंजी वित्त ${inr(c.wcFinance)} सम्मिलित है।
-    मीयादी ऋण की सांकेतिक समतुल्य ईएमआई केवल उदाहरण हेतु लगभग ${inr(c.emi)} प्रति माह है (यह वास्तविक अनुसूचित किस्त नहीं है); कार्यशील पूंजी वित्त एक परिक्रामी निधि-आधारित सीमा है तथा इस अनुसूची के माध्यम से चुकाई नहीं जाती।</p>
+    ${repayPlanText(c,true)} कार्यशील पूंजी वित्त एक परिक्रामी निधि-आधारित सीमा है तथा इस अनुसूची के माध्यम से चुकाई नहीं जाती।</p>
     <div class="note-box"><b>${LANG==='hi'?'अस्वीकरण:':'Disclaimer:'}</b> ${disclaimerHi}</div>
-    <div class="footer-byline">${byline()}<br>MSME SAARTHI · Project Report v${APP_VERSION} — ${new Date().toLocaleString('hi-IN')} को ऑफलाइन तैयार किया गया</div>`;
+    <div class="footer-byline">${byline()}<br>MSME SAARTHI · Project Report v${APP_VERSION} — ${dmy(new Date())} को ऑफलाइन तैयार किया गया</div>`;
   }
   return `<h3>Conclusion</h3>
   <p>Based on the activity-specific assumptions and the sales projection provided, the proposed project for ${escapeHtml(current.borrower.business)}
   presents ${c.checklist[c.checklist.length-1].pass?'a mathematically consistent and complete':'an incomplete'} set of projected financials.
   The total credit requirement of ${inr(current.loan.total)} comprises a Term Loan of ${inr(c.termLoan)} for fixed assets and Working Capital Finance of ${inr(c.wcFinance)} for day-to-day operations.
-  An Indicative Equivalent EMI for the term loan, shown for illustration only, is approximately ${inr(c.emi)} per month (this is not the actual scheduled instalment); Working Capital Finance is a revolving fund-based limit and is not repaid through this schedule.</p>
+  ${repayPlanText(c,false)} Working Capital Finance is a revolving fund-based limit and is not repaid through this schedule.</p>
   <div class="note-box"><b>Disclaimer:</b> ${disclaimerEn}</div>
-  <div class="footer-byline">${byline()}<br>MSME SAARTHI · Project Report v${APP_VERSION} — Generated Offline on ${new Date().toLocaleString('en-IN')}</div>`;
+  <div class="footer-byline">${byline()}<br>MSME SAARTHI · Project Report v${APP_VERSION} — Generated Offline on ${dmy(new Date())}</div>`;
 }
 
 /* ============================================================
@@ -7069,7 +7133,7 @@ function buildAiContext(){
     lines.push('Loan Requested: Total '+inr(current.loan.total)+', Term Loan '+inr(current.loan.termLoan)+', WC Finance '+inr(current.loan.wcLoan)+', Purpose: '+current.loan.purpose);
     const c = window._reportCalc;
     if(c && c.ratios){
-      lines.push('Projected Sales Y1-Y3: '+c.sales.map(s=>inr(s)).join(' / '));
+      lines.push('Projected Sales Y1-Y'+c.sales.length+': '+c.sales.map(s=>inr(s)).join(' / '));
       lines.push('Average DSCR: '+(c.avgDscr!==null?c.avgDscr.toFixed(2):'N/A')+', Minimum year DSCR: '+(c.minDscr!==null?c.minDscr.toFixed(2):'N/A'));
       const r3 = c.ratios[2];
       lines.push('Year-3 ratios — Current Ratio: '+(r3.currentRatio!==null?r3.currentRatio.toFixed(2):'N/A')+', Debt-Equity: '+(r3.debtEquity!==null?r3.debtEquity.toFixed(2):'N/A')+', TOL/TNW: '+(r3.tolTnw!==null?r3.tolTnw.toFixed(2):'N/A')+', Interest Coverage: '+(r3.interestCoverage!==null?r3.interestCoverage.toFixed(2):'N/A'));
@@ -7392,18 +7456,12 @@ const SAR_ROLES = {
 const SAR_ROLE_PATH={ent:['plan','report','schemes'], shg:['ideas','plan','report'], vs:['vs','report','schemes']};
 function sarStartHtml(list){ return `<div class="sar-tiles">${list.map((t,i)=>{ const x=SAR_TILES[t]; return `<button class="sar-tile" data-tile="${t}" onclick="${x.fn}"><span class="ic">${i+1}</span><span>${x.ic} ${S(x.k)}</span></button>`; }).join('')}</div>`; }
 const WHATS_NEW={
- en:['The bank letter and Conclusion now show the working capital you asked for, so Term Loan + Working Capital always equals the total.',
-     'A blank loan split never goes above the total loan you asked for.',
-     'You can list your actual machines and other items from quotations; the project cost is then built from them.',
-     'Rent, salaries and the owner\'s household drawings can be entered in rupees a month.',
-     'Videos load only when you play them, so the app opens much faster.',
-     'Simpler home screen, report years shown as Year 1, 2 and 3, and the printed report starts main sections on a new page with page numbers.'],
- hi:['बैंक पत्र और निष्कर्ष में अब आपकी माँगी कार्यशील पूंजी दिखती है, ताकि मीयादी ऋण + कार्यशील पूंजी सदा कुल ऋण के बराबर हो।',
-     'ऋण विभाजन खाली छोड़ने पर भी राशि कभी माँगे गए कुल ऋण से अधिक नहीं होती।',
-     'कोटेशन से अपनी वास्तविक मशीनें व अन्य मदें लिख सकते हैं; परियोजना लागत उन्हीं से बनती है।',
-     'किराया, वेतन और मालिक का घर-खर्च रुपये प्रति माह में भर सकते हैं।',
-     'वीडियो तभी लोड होते हैं जब आप चलाएँ, इसलिए ऐप बहुत जल्दी खुलता है।',
-     'सरल मुख्य स्क्रीन, रिपोर्ट में वर्ष 1, 2, 3, और प्रिंट में मुख्य भाग नए पृष्ठ से व पृष्ठ संख्या सहित।']
+ en:['A+ button in the top bar: tap it for bigger text (115% and 130%), tap again to go back. The phone remembers your choice; printed reports stay normal size.',
+     'When a new version is on the website, the app shows a message with the new version number, what changed and an Update button. After updating it confirms the new version.',
+     'The projections and DSCR cover the whole loan period, up to 10 years (from v3.6).'],
+ hi:['ऊपर की पट्टी में A+ बटन: बड़े अक्षरों (115% व 130%) के लिए दबाएँ, फिर दबाने पर सामान्य। फ़ोन आपकी पसंद याद रखता है; छपी रिपोर्ट सामान्य आकार में रहती है।',
+     'वेबसाइट पर नया संस्करण आने पर ऐप नए संस्करण की संख्या, बदलाव और अपडेट बटन के साथ संदेश दिखाता है। अपडेट के बाद नया संस्करण होने की पुष्टि करता है।',
+     'अनुमान व डीएससीआर पूरी ऋण अवधि, अधिकतम 10 वर्ष, को कवर करते हैं (v3.6 से)।']
 };
 function sarTilesHtml(list){ return `<div class="sar-tiles">${list.map(t=>{ const x=SAR_TILES[t]; return `<button class="sar-tile" data-tile="${t}" onclick="${x.fn}"><span class="ic">${x.ic}</span><span>${S(x.k)}</span></button>`; }).join('')}</div>`; }
 function sarLangSelect(){ return `<label class="small muted">${S('language')}: </label><select id="sarLang2" onchange="sarApplyLang(this.value)">${SAR_LANGS.map(l=>`<option value="${l[0]}" ${SLANG===l[0]?'selected':''}>${l[1]}</option>`).join('')}</select>`; }
@@ -10002,7 +10060,7 @@ function renderSarHelp(key,lang){
   ${_sarVidUrl?`<video id="sarVid" controls playsinline preload="none" style="width:100%;max-height:70vh;border-radius:8px;background:#000" onerror="this.outerHTML=vidErrHtml()" src="${_sarVidUrl}"${cur?` onloadedmetadata="this.currentTime=${cur[1]}"`:''}></video>`:`<p class="mismatch">${TP('Video not available.','वीडियो उपलब्ध नहीं।','ਵੀਡੀਓ ਉਪਲਬਧ ਨਹੀਂ।')}</p>`}
   ${['en','hi','pa'].includes(_sarVidLang)?'':`<div class="sar-note" id="sarCapBox" style="margin:8px 0;font-weight:600;min-height:3em" lang="${_sarVidLang}"></div><p class="small muted">The picture and its on-screen captions are in English. The voice and the caption box above use your language; if your phone has no voice for it, read the box.</p>`}
   <div class="btnrow"><button class="btn gold" id="sarVoiceBtn" onclick="sarVoiceToggle()">${sarVoiceLabel()}</button></div><p class="small" id="sarVoiceState"><b>${TP('Voice is OFF.','आवाज़ बंद है।','ਆਵਾਜ਼ ਬੰਦ ਹੈ।')}</b></p><p class="small muted" id="sarVoiceNote"></p>
-  <p class="muted small">${TP('Captioned screen walkthrough. The voice is your phone\'s own text-to-speech reading the captions (no sound is stored in the file). Turn voice ON with the button, then press play. It runs inside the app, no internet needed. Tap a chapter below to jump to it.','कैप्शन सहित स्क्रीन वॉकथ्रू। आवाज़ आपके फ़ोन का अपना टेक्स्ट-टू-स्पीच है जो कैप्शन पढ़ता है (फ़ाइल में कोई ध्वनि नहीं रखी); यह ऐप के अंदर ही चलता है, इंटरनेट नहीं चाहिए। नीचे अध्याय दबाकर वहाँ जाएँ।')}</p>
+  <p class="muted small">${TP('Captioned screen walkthrough. The voice is your phone\'s own text-to-speech reading the captions (no sound is stored in the file). Turn voice ON with the button, then press play. The video loads from the internet the first time you play it. Tap a chapter below to jump to it.','कैप्शन सहित स्क्रीन वॉकथ्रू। आवाज़ आपके फ़ोन का अपना टेक्स्ट-टू-स्पीच है जो कैप्शन पढ़ता है (फ़ाइल में कोई ध्वनि नहीं रखी); पहली बार चलाने पर वीडियो इंटरनेट से लोड होता है। नीचे अध्याय दबाकर वहाँ जाएँ।')}</p>
   <div class="sar-tiles">${ch.map(c=>`<button class="sar-tile" onclick="SAR.helpKey='${c[0]}';sarSeek(${c[1]});renderSarHelpText()"><span class="ic">${(SAR_HELP[c[0]]||{ic:'▶'}).ic}</span><span><b>${esc(SLANG==='hi'?c[3]:(SLANG==='pa'&&c[4]?c[4]:c[2]))}</b><br><span class="small muted">${Math.floor(c[1]/60)}:${String(Math.floor(c[1]%60)).padStart(2,'0')}</span></span></button>`).join('')}</div></div>
   <div class="card" id="sarHelpText"></div>
   <div class="card"><h3>${TP('All modules','सभी मॉड्यूल','ਸਾਰੇ ਮਾਡਿਊਲ')}</h3>${mods.map(k=>sarHelpHtml(k,k===SAR.helpKey).replace('<div class="btnrow"><button','<div class="btnrow" style="display:none"><button')).map((h,i)=>h.replace('<summary>❓ ','<summary>'+SAR_HELP[mods[i]].ic+' '+esc(sarHelpName(SAR_HELP[mods[i]]))+' — ')).join('')}</div>
@@ -10301,6 +10359,52 @@ function fgToggleLabel(){ const b=document.getElementById('fgToggleBtn'); if(b) 
 });
 document.addEventListener('change',function(ev){ const t=ev.target; if(t&&t.id&&FG[t.id]) { /* guide stays; stop any reading */ } },true);
 
+/* ---------- v3.5 add-ons ---------- */
+(function(){
+  /* Home from inside a project: ask first if entries are unsaved, then close the project */
+  function fixHome(){ const h=document.getElementById('homeBtn'); if(!h||h._v35) return; h._v35=1;
+    h.onclick=()=>guardLeave(()=>{ if(current){ current=null; wizardStep=1; const sb=document.getElementById('saveTopBtn'); if(sb) sb.style.display='none'; } renderHub(); }); }
+  /* Top-bar words in the chosen language */
+  const TB={ en:['Projects','Save','Back'], hi:['परियोजनाएँ','सहेजें','वापस'], te:['ప్రాజెక్టులు','సేవ్','వెనుకకు'], ta:['திட்டங்கள்','சேமி','பின்செல்'],
+    kn:['ಯೋಜನೆಗಳು','ಉಳಿಸಿ','ಹಿಂದೆ'], mr:['प्रकल्प','जतन करा','मागे'], bn:['প্রকল্প','সংরক্ষণ','পিছনে'], gu:['પ્રોજેક્ટ','સાચવો','પાછા'],
+    pa:['ਪ੍ਰੋਜੈਕਟ','ਸੇਵ ਕਰੋ','ਪਿੱਛੇ'], ml:['പ്രോജക്ടുകൾ','സേവ്','പിന്നോട്ട്'], or:['ପ୍ରକଳ୍ପ','ସେଭ୍','ପଛକୁ'] };
+  function topLabels(){ try{ const t=TB[(typeof SLANG!=='undefined'&&SLANG)||'en']||TB.en;
+      const set=(id,txt)=>{ const e=document.getElementById(id); if(e&&e.textContent!==txt) e.textContent=txt; };
+      set('dashBtn','📄 '+t[0]); set('saveTopBtn',t[1]); set('backBtn','← '+t[2]); }catch(e){} }
+  /* When the fill guide is on, hide a suggestion that only repeats the "What to fill" line */
+  function words(t){ return (t||'').toLowerCase().replace(/[^a-z0-9\u0900-\u0aff\u0b00-\u0dff\s]/g,' ').split(/\s+/).filter(w=>w.length>3); }
+  function dedupe(){ try{ document.querySelectorAll('#mainArea .fg-line').forEach(l=>{ const box=l.parentElement; if(!box) return;
+      const sg=box.querySelector('.sugg:not(#loanSuggBox):not(#salesSuggBox)'); if(!sg) return;
+      const a=new Set(words(l.textContent)), b=words(sg.textContent.replace(/^\s*💡\s*\S+:/,'')); if(!b.length) return;
+      const shared=b.filter(w=>a.has(w)).length/b.length, fresh=new Set(b.filter(w=>!a.has(w))).size; sg.classList.toggle('fg-dup', shared>=0.6 && fresh<4); }); }catch(e){} }
+  /* Project screens are only in English and Hindi: say so in the other languages */
+  function fbNote(){ try{ const m=document.getElementById('mainArea'); if(!m||m.querySelector('.sar-fb')||typeof sarFallbackBanner!=='function') return;
+      const h=sarFallbackBanner(); if(h) m.insertAdjacentHTML('afterbegin',h); }catch(e){} }
+  /* Empty project list: a one-tap way to load the samples */
+  function emptyBtn(){ try{ if(currentScreenRenderer!==renderDashboard) return; const m=document.getElementById('mainArea'); if(!m||m.querySelector('#v35LoadSamples')) return;
+      const p=[...m.querySelectorAll('p')].find(x=>/No saved projects yet|अभी तक कोई सहेजी/.test(x.textContent)); if(!p) return;
+      p.insertAdjacentHTML('afterend',`<div class="btnrow"><button id="v35LoadSamples" class="btn secondary" onclick="loadSampleProjects()">${LANG==='hi'?'नमूना परियोजनाएँ लोड करें':'Load sample projects'}</button></div>`); }catch(e){} }
+  ['renderWizard','renderAssumptions','renderProjectCost','renderReportScreen','drawReport','renderDashboard'].forEach(n=>{
+    const o=window[n]; if(typeof o!=='function') return;
+    const w=function(){ const r=o.apply(this,arguments); dedupe(); if(n!=='renderDashboard') fbNote(); else emptyBtn(); topLabels(); return r; };
+    Object.defineProperty(w,'name',{value:n}); window[n]=w;
+    try{ if(typeof SAR_HELP_OF!=='undefined'&&SAR_HELP_OF.has(o)) SAR_HELP_OF.set(w,SAR_HELP_OF.get(o)); }catch(e){}
+  });
+  const start=()=>{ fixHome(); topLabels(); const bar=document.querySelector('.topbar');
+    if(bar&&window.MutationObserver) new MutationObserver(()=>{ fixHome(); topLabels(); }).observe(bar,{subtree:true,childList:true,characterData:true}); };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else setTimeout(start,0);
+})();
+/* ---------- v3.7: text size (A+) ---------- */
+const ZOOM_STEPS=[1,1.15,1.3];
+function zoomNow(){ try{ return parseFloat(localStorage.getItem('saarthi_zoom'))||1; }catch(e){ return 1; } }
+function zoomLabel(){ const z=zoomNow(), i=ZOOM_STEPS.findIndex(x=>Math.abs(x-z)<0.01); const b=document.getElementById('zoomBtn');
+  if(b){ b.textContent = i===2 ? 'A−' : (i===1 ? 'A++' : 'A+');
+    const L=(typeof SLANG!=='undefined'&&SLANG)||'en', nm={hi:'अक्षर का आकार',pa:'ਅੱਖਰ ਦਾ ਆਕਾਰ'}[L]||'Text size';
+    b.title=nm+': '+Math.round(z*100)+'%'; b.setAttribute('aria-label',b.title); } }
+function zoomSet(z){ try{ localStorage.setItem('saarthi_zoom',String(z)); }catch(e){} document.documentElement.style.zoom = z>1 ? String(z) : ''; zoomLabel(); }
+function zoomCycle(){ const z=zoomNow(); let i=ZOOM_STEPS.findIndex(x=>Math.abs(x-z)<0.01); i=(i+1)%ZOOM_STEPS.length; zoomSet(ZOOM_STEPS[i]); }
+(function(){ const st=()=>zoomLabel(); if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',st); else setTimeout(st,0);
+  try{ const o=window.sarApplyLang; if(typeof o==='function'){ window.sarApplyLang=function(){ const r=o.apply(this,arguments); zoomLabel(); return r; }; } }catch(e){} })();
 /* ---------- SAARTHI v3.4: amount helper ("= ₹2.40 lakh"), labels for screen readers, keep data ---------- */
 (function(){
   const AMT=/^(w_loanTotal|w_termLoan|w_wcLoan|w_y[123]|w_currentSales|w_ac_|ai_amt_|fc_emp|fc_rent|fc_draw)/;
@@ -10323,7 +10427,9 @@ const UPD_UI={
  check:{en:'Check for update',hi:'अपडेट जाँचें',pa:'ਅੱਪਡੇਟ ਜਾਂਚੋ'},
  latest:{en:'You have the latest version ({c}).',hi:'आपके पास नवीनतम संस्करण ({c}) है।',pa:'ਤੁਹਾਡੇ ਕੋਲ ਨਵੀਨਤਮ ਵਰਜ਼ਨ ({c}) ਹੈ।'},
  offline:{en:'Could not check: no internet or the site is not reachable.',hi:'जाँच नहीं हो सकी: इंटरनेट नहीं है या साइट नहीं खुल रही।',pa:'ਜਾਂਚ ਨਹੀਂ ਹੋ ਸਕੀ: ਇੰਟਰਨੈੱਟ ਨਹੀਂ ਹੈ ਜਾਂ ਸਾਈਟ ਨਹੀਂ ਖੁੱਲ੍ਹ ਰਹੀ।'},
- checking:{en:'Checking…',hi:'जाँच रहे हैं…',pa:'ਜਾਂਚ ਰਹੇ ਹਾਂ…'}
+ checking:{en:'Checking…',hi:'जाँच रहे हैं…',pa:'ਜਾਂਚ ਰਹੇ ਹਾਂ…'},
+ done:{en:'Updated: you now have version {c}. Your saved projects are unchanged.',hi:'अपडेट हो गया: अब आपके पास संस्करण {c} है। आपकी सहेजी परियोजनाएँ वैसी ही हैं।',pa:'ਅੱਪਡੇਟ ਹੋ ਗਿਆ: ਹੁਣ ਤੁਹਾਡੇ ਕੋਲ ਵਰਜ਼ਨ {c} ਹੈ। ਤੁਹਾਡੇ ਸੇਵ ਕੀਤੇ ਪ੍ਰੋਜੈਕਟ ਉਵੇਂ ਹੀ ਹਨ।'},
+ wait:{en:'Version {v} is still reaching the website. Please try Update again in about 10 minutes.',hi:'संस्करण {v} अभी वेबसाइट पर पहुँच रहा है। लगभग 10 मिनट बाद फिर अपडेट दबाएँ।',pa:'ਵਰਜ਼ਨ {v} ਹਾਲੇ ਵੈੱਬਸਾਈਟ ਤੇ ਪਹੁੰਚ ਰਿਹਾ ਹੈ। ਲਗਭਗ 10 ਮਿੰਟ ਬਾਅਦ ਫਿਰ ਅੱਪਡੇਟ ਦਬਾਓ।'}
 };
 function updL(){ return SLANG==='pa'?'pa':SLANG==='hi'?'hi':'en'; }
 function updVerNum(v){ return String(v||'0').split('.').map(x=>parseInt(x,10)||0); }
@@ -10337,15 +10443,16 @@ async function updRemote(){
   return best;
 }
 function updHide(){ const b=document.getElementById('updBar'); if(b) b.remove(); }
-function updShow(j){
+function updShow(j,extra){
   updHide(); const L=updL(), t=UPD_UI.new[L].replace('{v}',j.version).replace('{c}',APP_VERSION);
-  const note=j.notes&&(j.notes[L]||j.notes.en)||'';
+  const note=(j.notes&&(j.notes[L]||j.notes.en)||'')+(extra?' '+extra:'');
   const b=document.createElement('div'); b.id='updBar'; b.className='no-print'; b.setAttribute('role','alert');
   b.innerHTML='<div class="upd-t">🔔 <b>'+esc(t)+'</b>'+(note?'<div class="upd-n">'+esc(note)+'</div>':'')+'</div><div class="upd-b"><button type="button" class="btn gold" onclick="updNow(\''+esc(j.version)+'\')">'+esc(UPD_UI.now[L])+'</button><button type="button" class="btn secondary" onclick="updLater(\''+esc(j.version)+'\')">'+esc(UPD_UI.later[L])+'</button></div>';
   document.body.appendChild(b);
 }
 function updLater(v){ try{ localStorage.setItem('saarthi_upd_snooze',v+'|'+(Date.now()+24*3600*1000)); }catch(e){} updHide(); }
 async function updNow(v){
+  try{ localStorage.setItem('saarthi_upd_try', v+'|'+Date.now()); }catch(e){}
   try{ if('serviceWorker' in navigator){ const rs=await navigator.serviceWorker.getRegistrations(); rs.forEach(r=>r.unregister()); } if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); } }catch(e){}
   const q='?v='+encodeURIComponent(v)+'&t='+Date.now(), base=location.href.split('#')[0].split('?')[0];
   if(base===SAR_LIVE_URL||base===SAR_LIVE_URL+'index.html') location.replace(base+q); else window.open(SAR_LIVE_URL+q,'_blank');
@@ -10356,9 +10463,22 @@ async function updCheck(manual){
   if(!j){ if(manual&&msg) msg.textContent=UPD_UI.offline[updL()]; return; }
   if(updNewer(j.version,APP_VERSION)){
     let snoozed=false; try{ const s=(localStorage.getItem('saarthi_upd_snooze')||'').split('|'); snoozed=!manual&&s[0]===j.version&&+s[1]>Date.now(); }catch(e){}
+    /* v3.7: if Update was just pressed and the site still serves the older file (it can take a few minutes to reach every phone), say so instead of asking again */
+    let justTried=false; try{ const t=(localStorage.getItem('saarthi_upd_try')||'').split('|'); justTried=t[0]===j.version && Date.now()-(+t[1]||0)<15*60*1000; }catch(e){}
+    if(justTried){ updShow(j, UPD_UI.wait[updL()].replace('{v}',j.version)); if(manual&&msg) msg.textContent=''; return; }
     if(!snoozed) updShow(j); if(manual&&msg) msg.textContent='';
   } else { updHide(); if(manual&&msg) msg.textContent=UPD_UI.latest[updL()].replace('{c}',APP_VERSION); }
 }
+function updToast(t,bg){ try{ const o=document.getElementById('updToast'); if(o) o.remove(); const d=document.createElement('div'); d.id='updToast'; d.className='no-print'; d.setAttribute('role','status'); if(bg) d.style.background=bg; d.textContent=t; d.onclick=()=>d.remove(); document.body.appendChild(d); setTimeout(()=>{ try{ d.remove(); }catch(e){} },9000); }catch(e){} }
+/* v3.7: after an update, confirm it once and tidy the address (so a home-screen shortcut keeps the plain address) */
+(function(){
+  try{
+    const t=(localStorage.getItem('saarthi_upd_try')||'').split('|');
+    if(t[0] && !updNewer(t[0],APP_VERSION)){ localStorage.removeItem('saarthi_upd_try'); setTimeout(()=>updToast(UPD_UI.done[updL()].replace('{c}',APP_VERSION)),1200); }
+    else if(t[0] && Date.now()-(+t[1]||0)>15*60*1000) localStorage.removeItem('saarthi_upd_try');
+  }catch(e){}
+  try{ if(/[?&](v|t)=/.test(location.search) && history.replaceState) history.replaceState(null,'',location.pathname+location.hash); }catch(e){}
+})();
 window._updLast=0;
 function updAuto(){ if(!navigator.onLine||Date.now()-window._updLast<3600*1000) return; window._updLast=Date.now(); updCheck(false); }
 setTimeout(updAuto,2500);
